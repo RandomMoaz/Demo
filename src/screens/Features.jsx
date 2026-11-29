@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useApp } from '../context/AppContext'
 import { analyze, pick } from '../lib/data'
-import { Anim } from '../components/Lottie'
 import BarcodeCam from '../components/BarcodeCam'
 import IngredientOCR from '../components/IngredientOCR'
 import { OCR_BLOCK, OCR_TRUST } from '../lib/ocrPrep'
@@ -123,132 +122,12 @@ export function Scanner() {
 }
 
 /* ---------------- Alarm ---------------- */
-export function Alarm() {
-  const { t, go, back } = useApp()
-  const [challenge, setChallenge] = useState(null)
-  const [answer, setAnswer] = useState('')
-  const [msg, setMsg] = useState(null)
-  const [ringing, setRinging] = useState(true)
 
-  const dismiss = () => {
-    if (!challenge) {
-      const a = 6 + Math.floor(Math.random() * 8), b = 7 + Math.floor(Math.random() * 8)
-      setChallenge({ a, b, sum: a + b }); setMsg(null); setAnswer('')
-      return
-    }
-    if (parseInt(answer, 10) === challenge.sum) { setMsg({ ok: true, text: t.alarmDone }); setRinging(false) }
-    else setMsg({ ok: false, text: t.alarmWrong })
-  }
+/* The alarm lives in its own file; re-exported so existing imports keep working. */
+export { default as Alarm } from './AlarmScreen'
 
-  return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }} dir={t.dir}>
-      <div className="feat-top">
-        <Back onClick={back} />
-        <div><div className="h1">{t.alarmH1}</div><div className="h2">{t.alarmH2}</div></div>
-        <span className="ar-tag">فجر</span>
-      </div>
-      <div className="feat-body" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-        <div style={{ fontSize: 56, fontWeight: 700, color: 'var(--coral)', fontVariantNumeric: 'tabular-nums' }}>05:02</div>
-        <div className="ar" style={{ fontSize: 22 }}>صلاة الفجر</div>
-        <div style={{ width: 220, height: 220 }}><Anim name="wakeup" /></div>
-        {ringing && <div style={{ display: 'flex', alignItems: 'center', gap: 9, color: 'var(--muted)', fontSize: 13 }}>
-          <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--coral)' }} />{t.alarmRing}</div>}
-        {challenge && (
-          <div style={{ width: '100%', maxWidth: 320, background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 18, padding: 16, textAlign: 'center', marginBottom: 8 }}>
-            <div style={{ fontSize: 22, fontWeight: 700 }}>{challenge.a} + {challenge.b} = ?</div>
-            <input className="name-input" style={{ width: 120, textAlign: 'center', marginTop: 12 }} inputMode="numeric" value={answer} onChange={(e) => setAnswer(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && dismiss()} />
-            {msg && <div style={{ marginTop: 8, fontSize: 12, color: msg.ok ? 'var(--accent)' : 'var(--coral)' }}>{msg.text}</div>}
-          </div>
-        )}
-        {ringing && <button className="btn block" style={{ maxWidth: 320 }} onClick={dismiss}>{challenge ? t.alarmSolve : t.alarmDismiss}</button>}
-        <p style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.6, textAlign: 'center', maxWidth: 320, marginTop: 12 }}>{t.alarmNote}</p>
-      </div>
-    </div>
-  )
-}
-
-/* ---------------- Map (Leaflet loaded on demand) ---------------- */
-export function MapScreen() {
-  const { t, go, back, loc, setLoc } = useApp()
-  const [phase, setPhase] = useState(loc ? 'map' : 'gate')
-  const [status, setStatus] = useState('')
-  const mapRef = useRef(null)
-
-  useEffect(() => { if (phase === 'map' && loc) start(loc) /* eslint-disable-next-line */ }, [phase])
-
-  // Warm the HTTP cache for the pose assets (~20MB) as soon as this screen mounts,
-  // so pressing Start camera does not pay the full download inside worker init.
-  useEffect(() => {
-    try {
-      const base = new URL(import.meta.env.BASE_URL || '/', document.baseURI)
-      fetch(new URL('models/pose_landmarker_lite.task', base).href, { cache: 'default' }).catch(() => {})
-      fetch(new URL('mediapipe/wasm/vision_wasm_module_internal.wasm', base).href, { cache: 'default' }).catch(() => {})
-    } catch { /* prefetch is best-effort only */ }
-  }, [])
-
-  function requestLoc() {
-    setStatus(t.mapLocating)
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => { const l = { lat: pos.coords.latitude, lng: pos.coords.longitude }; setLoc(l); setPhase('map') },
-        () => setStatus(t.mapDenied), { enableHighAccuracy: false, timeout: 8000 })
-    } else setStatus(t.mapDenied)
-  }
-
-  async function loadLeaflet() {
-    if (window.L) return
-    await new Promise((res) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(l); res() })
-    await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s) })
-  }
-
-  async function start(l) {
-    setStatus(t.mapSearching)
-    await loadLeaflet()
-    const L = window.L
-    if (!mapRef.current._map) {
-      const map = L.map(mapRef.current).setView([l.lat, l.lng], 14)
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map)
-      mapRef.current._map = map
-      L.circleMarker([l.lat, l.lng], { radius: 7, color: '#48B9A2', fillColor: '#48B9A2', fillOpacity: .9 }).addTo(map)
-      setTimeout(() => map.invalidateSize(), 200)
-      const q = `[out:json][timeout:20];(node["amenity"="place_of_worship"]["religion"="muslim"](around:3000,${l.lat},${l.lng});way["amenity"="place_of_worship"]["religion"="muslim"](around:3000,${l.lat},${l.lng}););out center 40;`
-      try {
-        const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: q })
-        const data = await res.json(); let n = 0
-        ;(data.elements || []).forEach((el) => {
-          const la = el.lat || (el.center && el.center.lat), ln = el.lon || (el.center && el.center.lon)
-          if (la == null || ln == null) return; n++
-          const nm = (el.tags && (el.tags['name:ar'] || el.tags.name)) || 'مسجد'
-          L.marker([la, ln]).addTo(map).bindPopup(`<b>${nm}</b>`)
-        })
-        setStatus(n ? t.mapFound(n) : t.mapNone)
-      } catch { setStatus(t.mapNone) }
-    }
-  }
-
-  return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }} dir={t.dir}>
-      <div className="feat-top">
-        <Back onClick={back} />
-        <div><div className="h1">{t.mapH1}</div><div className="h2">{t.mapH2}</div></div>
-        <span className="ar-tag">مساجد</span>
-      </div>
-      {phase === 'gate' ? (
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, padding: 30, textAlign: 'center' }}>
-          <div style={{ width: 220, height: 130 }}><Anim name="mosque" /></div>
-          <h1 className="display" style={{ fontSize: 20 }}>{t.mapGate}</h1>
-          <p style={{ fontSize: 13, color: 'var(--muted)', maxWidth: '30ch', marginBottom: 10 }}>{status || t.mapGateLead}</p>
-          <button className="btn" onClick={requestLoc}>{t.mapUse}</button>
-        </div>
-      ) : (
-        <>
-          <div ref={mapRef} style={{ flex: 1, width: '100%' }} />
-          <div style={{ padding: '12px 18px', fontSize: 12.5, color: 'var(--muted)', borderTop: '1px solid var(--line)', background: 'var(--surface)' }}>{status}</div>
-        </>
-      )}
-    </div>
-  )
-}
+/* The map lives in its own file; re-exported so existing imports keep working. */
+export { default as MapScreen } from './MapScreen'
 
 /* ---------------- Salah camera (pose inference is implemented separately) ---------------- */
 // Shown in the diagnostics so a screenshot proves which UI/worker code a device is actually running.
