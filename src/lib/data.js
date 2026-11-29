@@ -1,3 +1,4 @@
+import { parseIngredients } from './ingredients/parse'
 export const LANGS = [
   { id: 'en', mark: 'EN', native: 'English', hint: 'Learn Arabic through English' },
   { id: 'de', mark: 'DE', native: 'Deutsch', hint: 'Arabisch lernen auf Deutsch' },
