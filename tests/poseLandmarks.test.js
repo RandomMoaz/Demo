@@ -195,3 +195,47 @@ describe('pose landmark temporal smoothing', () => {
     expect(ctx.fillText.mock.calls.every(([text]) => text.endsWith('°'))).toBe(true)
   })
 })
+
+describe('landmark smoothing timestamp robustness (phase 5 timing correction)', () => {
+  // result.timestamp changes from a worker-monotonic value to RAW presentationTime,
+  // which may repeat or regress. The processor must never stall or emit invalid values.
+  const finiteJoints = (result) => result.joints.every((j) => Number.isFinite(j.x) && Number.isFinite(j.y))
+
+  it('smooths normally with increasing raw timestamps', () => {
+    const processor = createPoseLandmarkProcessor({ smoothingFactor: 0.5 })
+    const first = processor.process(pose(), { timestamp: 1000, width: 640, height: 480 })
+    const moved = pose().map((p) => ({ ...p, x: p.x + 0.05 }))
+    const second = processor.process(moved, { timestamp: 1033, width: 640, height: 480 })
+    expect(first.smoothing.resetReason).toBeNull()
+    expect(second.smoothing.landmarksApplied).toBeGreaterThan(0)
+    expect(finiteJoints(second)).toBe(true)
+  })
+
+  it('repeated timestamp: resets smoothing history instead of producing invalid values', () => {
+    const processor = createPoseLandmarkProcessor({ smoothingFactor: 0.5 })
+    processor.process(pose(), { timestamp: 2000, width: 640, height: 480 })
+    const second = processor.process(pose(), { timestamp: 2000, width: 640, height: 480 })
+    expect(second.smoothing.resetReason).toBe('stale-or-nonmonotonic-timestamp')
+    expect(second.smoothing.landmarksApplied).toBe(0)
+    expect(second.validLandmarkCount).toBe(33)
+    expect(finiteJoints(second)).toBe(true)
+  })
+
+  it('regressing timestamp: resets smoothing history and stays valid', () => {
+    const processor = createPoseLandmarkProcessor({ smoothingFactor: 0.5 })
+    processor.process(pose(), { timestamp: 3000, width: 640, height: 480 })
+    const second = processor.process(pose(), { timestamp: 2500, width: 640, height: 480 })
+    expect(second.smoothing.resetReason).toBe('stale-or-nonmonotonic-timestamp')
+    expect(second.validLandmarkCount).toBe(33)
+    expect(finiteJoints(second)).toBe(true)
+  })
+
+  it('null timestamp: falls back safely and returns a valid result', () => {
+    const processor = createPoseLandmarkProcessor({ smoothingFactor: 0.5 })
+    processor.process(pose(), { timestamp: 4000, width: 640, height: 480 })
+    const second = processor.process(pose(), { timestamp: null, width: 640, height: 480 })
+    expect(second.validLandmarkCount).toBe(33)
+    expect(Number.isFinite(second.timestamp)).toBe(true)
+    expect(finiteJoints(second)).toBe(true)
+  })
+})

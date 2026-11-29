@@ -7,7 +7,7 @@
 
 export const POSE_STATES = Object.freeze([
   'QIYAM', 'RUKU', 'ITIDAL', 'SUJUD', 'JALSA', 'SECOND_SUJUD', 'TASHAHHUD',
-  'SALAM', 'TRANSITIONING', 'UNKNOWN',
+  'RAISED_HANDS', 'TRANSITIONING', 'UNKNOWN',
 ])
 
 export const DEFAULT_POSE_THRESHOLDS = Object.freeze({
@@ -215,7 +215,7 @@ export function classifyPrayerPose(pose, { thresholds = {}, previousPose = null 
   ]
 
   if (torsoAbs !== null && torsoAbs <= config.uprightTorsoDegrees && knees && knees.value >= config.standingKneeDegrees) {
-    if (armsRaised) add('SALAM', Math.min(0.94, confidence * 0.92), ['upright-torso', 'raised-arm-geometry'], [...standingLandmarks, raisedArm[0]], ['leftKnee', 'rightKnee'])
+    if (armsRaised) add('RAISED_HANDS', Math.min(0.94, confidence * 0.92), ['upright-torso', 'raised-arm-geometry'], [...standingLandmarks, raisedArm[0]], ['leftKnee', 'rightKnee'])
     else if (previousPose?.state === 'RUKU') add('ITIDAL', confidence * 0.9, ['upright-after-stable-ruku'], standingLandmarks, ['leftKnee', 'rightKnee'])
     else add('QIYAM', confidence * 0.9, ['upright-torso', 'extended-knees'], standingLandmarks, ['leftKnee', 'rightKnee'])
   }

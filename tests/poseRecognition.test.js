@@ -23,7 +23,7 @@ function processedPose({ torso = 0, knee = 170, hip = 170, seated = false, low =
 
 describe('rule-based prayer pose recognition', () => {
   it('defines the ten requested states and configurable conservative thresholds', () => {
-    expect(POSE_STATES).toEqual(['QIYAM', 'RUKU', 'ITIDAL', 'SUJUD', 'JALSA', 'SECOND_SUJUD', 'TASHAHHUD', 'SALAM', 'TRANSITIONING', 'UNKNOWN'])
+    expect(POSE_STATES).toEqual(['QIYAM', 'RUKU', 'ITIDAL', 'SUJUD', 'JALSA', 'SECOND_SUJUD', 'TASHAHHUD', 'RAISED_HANDS', 'TRANSITIONING', 'UNKNOWN'])
     expect(DEFAULT_POSE_THRESHOLDS.minConfidence).toBeGreaterThan(0)
   })
 
@@ -57,9 +57,18 @@ describe('rule-based prayer pose recognition', () => {
     expect(classifyPrayerPose(sitting, { previousPose: { state: 'TASHAHHUD' } }).state).toBe('TASHAHHUD')
   })
 
-  it('recognizes Salam only with upright geometry and visible raised wrist', () => {
-    expect(classifyPrayerPose(processedPose({ raisedHand: true })).state).toBe('SALAM')
+  it('recognizes raised hands only with upright geometry and visible raised wrist', () => {
+    expect(classifyPrayerPose(processedPose({ raisedHand: true })).state).toBe('RAISED_HANDS')
     expect(classifyPrayerPose(processedPose({ torso: 55, raisedHand: true })).state).toBe('RUKU')
+  })
+
+  it('never treats raised-arm geometry as Salam or tasleem evidence', () => {
+    const raised = classifyPrayerPose(processedPose({ raisedHand: true }))
+    expect(raised.state).toBe('RAISED_HANDS')
+    expect(raised.state).not.toBe('SALAM')
+    expect(raised.candidates.every((candidate) => candidate.state !== 'SALAM')).toBe(true)
+    expect(POSE_STATES).not.toContain('SALAM')
+    expect(POSE_STATES).toContain('RAISED_HANDS')
   })
 
   it('returns UNKNOWN for insufficient confidence, landmarks, or lost tracking', () => {
