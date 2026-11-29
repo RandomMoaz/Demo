@@ -59,10 +59,10 @@ describe.each(['dev', 'holdout'])('evaluation: %s set', (set) => {
   // floors = today's measured numbers, raised by WP-HS1 (accuracy 100%, haram precision 100%,
   // recall 100%, 0 false greens; before WP-HS1: 85.7% / 70.8% / 94.4% / 2 false greens).
   // A change must not make them worse; raise the floors as the engine improves.
-  it('accuracy does not drop below today', () => expect(accuracy).toBeGreaterThanOrEqual(1))
-  it('haram precision does not drop below today', () => expect(haramPrecision).toBeGreaterThanOrEqual(1))
-  it('haram recall does not drop below today', () => expect(haramRecall).toBeGreaterThanOrEqual(1))
-  it('no new false greens (a product with a flagged ingredient called clean)', () => expect(falseGreen.length).toBeLessThanOrEqual(0))
+  it('accuracy does not drop below today', () => expect(e.accuracy).toBeGreaterThanOrEqual(1))
+  it('haram precision does not drop below today', () => expect(e.precision).toBeGreaterThanOrEqual(1))
+  it('haram recall does not drop below today', () => expect(e.recall).toBeGreaterThanOrEqual(1))
+  it('no new false greens (a product with a flagged ingredient called clean)', () => expect(e.greens.length).toBeLessThanOrEqual(0))
 })
 
 describe('properties that must always hold', () => {

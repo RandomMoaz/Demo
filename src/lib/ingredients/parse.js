@@ -14,7 +14,8 @@ const SKIP = '(?:(?:any|added|artificial)\\s+)*'
 const FREE_FROM = [
   new RegExp(`${B}(${L}+)[- ]free(?!${L})`, 'giu'),                                  // pork-free, gelatin free
   new RegExp(`${B}free\\s+(?:from|of)\\s+${SKIP}(${SUBJ})`, 'giu'),                  // free from alcohol
-  new RegExp(`${B}(?:contains?\\s+no|containing\\s+no|does\\s+not\\s+contain|doesn't\\s+contain|made\\s+without|without|no)\\s+${SKIP}(${SUBJ})`, 'giu'),
+  new RegExp(`${B}(?:contains?\\s+no|containing\\s+no|does\\s+not\\s+contain|doesn't\\s+contain|made\\s+without|without)\\s+${SKIP}(${SUBJ})`, 'giu'),
+  new RegExp(`${B}no\\s+${SKIP}(${L}+)`, 'giu'),                                       // a bare "no" names one subject only: "no pork or gelatin" still flags the gelatin
   new RegExp(`(?:خال(?:ي|يه|ية)?\\s+من|بدون|لا\\s+يحتوي\\s+على|يخلو\\s+من)\\s+${SKIP}(${SUBJ})`, 'gu'), // Arabic
   new RegExp(`${B}(?:sans|ohne|sin)\\s+(${SUBJ})`, 'giu'),                           // French, German, Spanish
 ]
@@ -22,7 +23,9 @@ const FIXED_FREE_FROM = [[/non[- ]?alcoholic/giu, ['alcohol']]]
 const FREE_STOP = new Set(['any', 'added', 'the', 'a', 'of', 'from', 'and', 'or'])
 
 const HALAL = new RegExp(`${B}(?:halal|حلال)(?!${L})`, 'iu')
-const NOT_HALAL = new RegExp(`${B}(?:non|not|no)[- ]?halal|غير\\s+حلال`, 'iu')
+// Deliberately ASCII \b for the Latin alternative (unchanged by the §B boundary fix): a glued
+// "xénot halal" still blocks the halal claim — blocking a claim is the safe direction.
+const NOT_HALAL = new RegExp(`\\b(?:non|not|no)[- ]?halal|غير\\s+حلال`, 'iu')
 const CERT_WORDS = new RegExp(`${B}(?:halal|certified|certification|certificate|حلال|معتمد|شهادة)(?!${L})`, 'giu')
 const FILLER = new RegExp(`${B}(?:and|with|of|the|an?|contains?|product|from)(?!${L})`, 'giu')
 const MAY_CONTAIN = new RegExp(`^(?:may\\s+contain|can\\s+contain|might\\s+contain|peut\\s+contenir|kann\\s+spuren\\s+von|قد\\s+يحتوي\\s+على)\\s*(?:traces?\\s+of\\s+|آثار\\s+من\\s+|اثار\\s+من\\s+)?`, 'iu')
@@ -79,8 +82,15 @@ function extractGroups(part) {
   return { head: head.replace(/\s+/g, ' ').trim(), groups }
 }
 
+// An alcohol word used only as a flavour name, on a label that says non-alcoholic (Unicode
+// boundaries on both the gate and the phrase: a glued letter switches neither on).
+const ALC_FLAVOUR = /(^|[^\p{L}\p{N}_])(?:rum|wine|brandy|beer|whisky|whiskey|vodka|liqueur)\s+flavo[u]?r(?:ing)?(?![\p{L}\p{N}_])/giu
+const NON_ALCOHOLIC = /(^|[^\p{L}\p{N}_])non[- ]?alcoholic(?![\p{L}\p{N}_])/iu
+
 function finalizeItem(raw, ctx) {
   let text = raw.replace(/\s+/g, ' ').trim()
+  if (!text) return null
+  if (ctx.nonAlcoholic) text = text.replace(ALC_FLAVOUR, (_m, lead) => `${lead || ''} `).replace(/\s+/g, ' ').trim()
   if (!text) return null
   if (MAY_CONTAIN.test(text)) { ctx.state.trace = true; text = text.replace(MAY_CONTAIN, '').trim() }
   let claimHalal = false, claimNotHalal = false
@@ -124,8 +134,10 @@ const NUTRITION = /(?:^|[^\p{L}])(?:energy|kcal|kj|calories|protein|carbohydrate
  */
 export function parseIngredients(raw) {
   const original = String(raw ?? '')
-  const normalized = normalizeText(original)
-  const ctx = { claims: { halal: false }, statements: [] }
+  // "0% alcohol" is a free-from claim, but normalisation strips percentages — rewrite it first
+  const prepared = original.replace(/(^|[^\p{L}\p{N}_])0(?:\.0)?\s?%\s?alcohol(?![\p{L}\p{N}_])/giu, '$1alcohol-free')
+  const normalized = normalizeText(prepared)
+  const ctx = { claims: { halal: false }, statements: [], nonAlcoholic: NON_ALCOHOLIC.test(normalized) }
   const items = []
   let heading = false
   for (const sentence of normalized.split(/\.\s+/).map((s) => s.replace(/\.+$/, '').trim()).filter(Boolean)) {
