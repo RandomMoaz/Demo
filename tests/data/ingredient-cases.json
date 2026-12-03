@@ -1125,8 +1125,7 @@
   "text": "Ingredients: sugar, gelatln, salt",
   "expected": "warn",
   "set": "holdout",
-  "note": "OCR typo in \"gelatin\"",
-  "knownGap": "fuzzy-match"
+  "note": "OCR typo in \"gelatin\""
  },
  {
   "id": "hold-label-33",
@@ -1244,5 +1243,120 @@
   "text": "Ingredientes: azúcar, gelatina de cerdo",
   "expected": "bad",
   "set": "holdout"
- }
+ },
+{
+ "id": "ocr-01",
+ "category": "ocr",
+ "text": "Sugar, gelatln, pectin",
+ "expected": "warn",
+ "note": "OCR misspelling of gelatin (WP-HS1): near-miss must never be ok; doubtful, not haram.",
+ "set": "dev"
+},
+{
+ "id": "ocr-02",
+ "category": "ocr",
+ "text": "halal gelatln",
+ "expected": "warn",
+ "note": "The audit's critical case: a halal claim must not clear a misspelled flagged ingredient.",
+ "set": "dev"
+},
+{
+ "id": "ocr-03",
+ "category": "ocr",
+ "text": "Sugar, alchol, flavouring",
+ "expected": "warn",
+ "note": "OCR misspelling of alcohol: suspicion (warn), not proof of haram.",
+ "set": "dev"
+},
+{
+ "id": "ocr-04",
+ "category": "ocr",
+ "text": "Water, porcnie gelatin, sugar",
+ "expected": "warn",
+ "note": "Transposed-letter misspelling of porcine plus exact gelatin: warn.",
+ "set": "dev"
+},
+{
+ "id": "vocab-01",
+ "category": "vocab",
+ "text": "Porcine gelatin, sugar",
+ "expected": "bad",
+ "set": "dev"
+},
+{
+ "id": "vocab-02",
+ "category": "vocab",
+ "text": "Swine fat, salt",
+ "expected": "bad",
+ "set": "dev"
+},
+{
+ "id": "vocab-03",
+ "category": "vocab",
+ "text": "Brandy, sugar, raisins",
+ "expected": "bad",
+ "set": "dev"
+},
+{
+ "id": "vocab-04",
+ "category": "vocab",
+ "text": "Tequila, lime juice, salt",
+ "expected": "bad",
+ "set": "dev"
+},
+{
+ "id": "vocab-05",
+ "category": "vocab",
+ "text": "Prosciutto, melon, mint",
+ "expected": "bad",
+ "set": "dev"
+},
+{
+ "id": "additives-19",
+ "category": "additives",
+ "text": "Sugar, E441, pectin",
+ "expected": "warn",
+ "note": "E441 is gelatin (WP-HS1).",
+ "set": "dev"
+},
+{
+ "id": "edge-14",
+ "category": "edge",
+ "text": "Pork-free: sugar, wine",
+ "expected": "bad",
+ "note": "A free-from claim must not erase a separate prohibited ingredient.",
+ "set": "dev"
+},
+{
+ "id": "edge-15",
+ "category": "edge",
+ "text": "alcohol-free beer",
+ "expected": "bad",
+ "note": "Removing the phrase alcohol-free must not make the beer itself clean; beer still matches the alcohol rule.",
+ "set": "dev"
+},
+{
+ "id": "edge-16",
+ "category": "edge",
+ "text": "pork-free",
+ "expected": "ok",
+ "note": "A standalone explicit free-from claim is positive evidence.",
+ "set": "dev"
+},
+{
+ "id": "languages-14",
+ "category": "languages",
+ "text": "بدون كحول: سكر، ماء",
+ "expected": "ok",
+ "note": "Arabic free-from phrase (WP-HS1).",
+ "set": "dev"
+},
+{
+ "id": "edge-17",
+ "category": "edge",
+ "text": "xyzpdq lorem, qwerty",
+ "expected": "unknown",
+ "note": "Unrecognisable text must not silently become ok (WP-HS1).",
+ "set": "dev"
+}
 ]

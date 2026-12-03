@@ -144,6 +144,16 @@ export default function MapScreen() {
   const counts = useMemo(() => countKinds(places), [places])
   const sel = selId ? shown.find((p) => p.id === selId) : null
 
+  // Warm the HTTP cache for the pose assets (~20MB) as soon as this screen mounts,
+  // so pressing Start camera does not pay the full download inside worker init.
+  useEffect(() => {
+    try {
+      const base = new URL(import.meta.env.BASE_URL || '/', document.baseURI)
+      fetch(new URL('models/pose_landmarker_lite.task', base).href, { cache: 'default' }).catch(() => {})
+      fetch(new URL('mediapipe/wasm/vision_wasm_module_internal.wasm', base).href, { cache: 'default' }).catch(() => {})
+    } catch { /* prefetch is best-effort only */ }
+  }, [])
+
   useEffect(() => {
     let dead = false
     warm(TILE_HOST, false)
