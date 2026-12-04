@@ -1,4 +1,4 @@
-// Reciter audio with word timings, from QUL (Quranic Universal Library, qul.tarteel.ai) downloads.
+// Reciter audio with word timings, from QUL (Quranic Universal Library, qul.tarteel.ai) downloads or the Quran.com API.
 // QUL formats:
 //   ayah-by-ayah JSON:  { "1:1": { surah_number, ayah_number, audio_url, duration, segments: [[word, fromMs, toMs], …] }, … }
 //   surah-by-surah:     surah.json { "1": { surah_number, audio_url, … } } + segments.json
@@ -45,6 +45,24 @@ export function fromSurahJson(surahJson, segmentsJson) {
     out[s].ayahs[a] = { from: Math.round(+row.timestamp_from || 0), to: Math.round(+row.timestamp_to || 0), words: cleanSegments(row.segments) }
   }
   return out
+}
+
+/**
+ * Quran.com (QDC) chapter audio with segments -> app surah file.
+ * json: { audio_files: [{ audio_url, verse_timings: [{ verse_key, timestamp_from, timestamp_to, segments: [[word, from, to]] }] }] }
+ * Returns null when there is no audio or no timings.
+ */
+export function fromQdc(json, surah) {
+  const f = json?.audio_files?.[0] || json?.audio_file
+  if (!f?.audio_url || !Array.isArray(f.verse_timings) || !f.verse_timings.length) return null
+  const s = +surah || +String(f.verse_timings[0].verse_key).split(':')[0]
+  const out = { surah: s, kind: 'surah', audio: f.audio_url, ayahs: {} }
+  for (const row of f.verse_timings) {
+    const [vs, a] = String(row.verse_key).split(':').map(Number)
+    if (vs !== s || !a) continue
+    out.ayahs[a] = { from: Math.round(+row.timestamp_from || 0), to: Math.round(+row.timestamp_to || 0), words: cleanSegments(row.segments) }
+  }
+  return Object.keys(out.ayahs).length ? out : null
 }
 
 /**

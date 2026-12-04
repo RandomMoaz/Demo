@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext'
 import { SURAHS, ADHKAR, loadQuran } from '../lib/quran'
 import WordByWord, { hasWordByWord, wbwText } from '../components/WordByWord'
 import Recite, { reciteText } from '../components/Recite'
+import MushafListen from '../components/MushafListen'
 
 const Back = ({ onClick }) => (
   <button className="back-ic" onClick={onClick} aria-label="back">
@@ -81,16 +82,7 @@ export function Mushaf() {
           {data && recite && <Recite key={surah} surah={surah} ayat={data.ayat} lang={lang} fontSize={fontSize} />}
 
           {data && !(wbw && hasWordByWord(surah)) && !recite && (
-            <div className="mushaf-frame">
-              <div className="mushaf-flow" style={{ fontSize, lineHeight: 2.35, textAlign: 'justify', textAlignLast: 'center', direction: 'rtl' }}>
-                {data.ayat.map((a) => (
-                  <span key={a.n}>
-                    {a.ar}
-                    <span className="ayah-num">{toArabicNum(a.n)}</span>{' '}
-                  </span>
-                ))}
-              </div>
-            </div>
+            <MushafListen key={surah} surah={surah} ayat={data.ayat} lang={lang} fontSize={fontSize} />
           )}
 
           {showTr && data && !(wbw && hasWordByWord(surah)) && !recite && (
@@ -138,10 +130,6 @@ export function Mushaf() {
       </div>
     </div>
   )
-}
-
-function toArabicNum(n) {
-  return String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d])
 }
 
 /* ---------------- Tasbih (digital counter) ---------------- */
