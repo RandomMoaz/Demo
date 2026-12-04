@@ -9,6 +9,7 @@ import Rashed from './screens/Rashed'
 import { Scanner, Alarm, MapScreen, Salah } from './screens/Features'
 import { Mushaf, Tasbih } from './screens/Quran'
 import Journey from './screens/Journey'
+import AyahScreen from './screens/AyahScreen'
 import Settings from './screens/Settings'
 import Events, { EventReminder } from './screens/Events'
 import AlarmRinger from './components/AlarmRinger'
@@ -46,6 +47,7 @@ export default function App() {
       case 'tasbih': return <Tasbih />
       case 'events': return <Events />
       case 'journey': return <Journey />
+      case 'ayah': return <AyahScreen />
       case 'more': return <Settings />
       default: return <Home />
     }

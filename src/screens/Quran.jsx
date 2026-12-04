@@ -16,7 +16,7 @@ const Back = ({ onClick }) => (
 /* ---------------- Mushaf (Quran reader) ---------------- */
 export function Mushaf() {
   const { t, lang, go, back, payload } = useApp()
-  const [surah, setSurah] = useState(null)
+  const [surah, setSurah] = useState(() => payload?.surah || null) // opened at an ayah from آية وعبرة
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(false)
@@ -88,7 +88,7 @@ export function Mushaf() {
           {data && recite && <Recite key={surah} surah={surah} ayat={data.ayat} lang={lang} fontSize={fontSize} tajweed={tajweed} />}
 
           {data && !(wbw && hasWordByWord(surah)) && !recite && (
-            <MushafListen key={surah} surah={surah} ayat={data.ayat} lang={lang} fontSize={fontSize} tajweed={tajweed} />
+            <MushafListen key={surah} surah={surah} ayat={data.ayat} lang={lang} fontSize={fontSize} tajweed={tajweed} focusAyah={payload?.surah === surah ? payload.ayah : null} />
           )}
 
           {showTr && data && !(wbw && hasWordByWord(surah)) && !recite && (

@@ -99,12 +99,12 @@ export function fmtRemaining(ms) {
   return `${two(h)}:${two(m)}:${two(s)}`
 }
 
-// Hijri date (tabular civil calculation — may differ ±1 day from local sighting)
+// Hijri date: Umm al-Qura, the same calendar as the occasions and the ayah of the day (may differ ±1 day from local sighting)
 const HIJRI_MONTHS = ['محرّم', 'صفر', 'ربيع الأول', 'ربيع الآخر', 'جمادى الأولى', 'جمادى الآخرة',
   'رجب', 'شعبان', 'رمضان', 'شوّال', 'ذو القعدة', 'ذو الحجّة']
 export function hijriDate(date = new Date()) {
   try {
-    const fmt = new Intl.DateTimeFormat('ar-SA-u-ca-islamic', { day: 'numeric', month: 'long', weekday: 'long', year: 'numeric' })
+    const fmt = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', weekday: 'long', year: 'numeric' })
     return fmt.format(date)
   } catch {
     const jd = Math.floor((date - new Date(Date.UTC(622, 6, 16))) / 864e5)
