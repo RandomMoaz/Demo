@@ -2,12 +2,21 @@
 // skipped, wrong and extra words. Works with any speech engine that gives Arabic text. Pure, no DOM.
 import { normalizeArabic } from './quranNlp.js'
 
+// the same few thousand words are compared again on every update from the speech engine: remember their forms
+const SKELETONS = new Map()
+const SAME = new Map()
+
 /** A spelling-proof form for comparing Qur'anic (Uthmani) text with ordinary written Arabic from speech engines. */
 export function skeleton(word) {
-  return normalizeArabic(word)
+  let s = SKELETONS.get(word)
+  if (s !== undefined) return s
+  s = normalizeArabic(word)
     .replace(/[ؤ]/g, 'و') // ؤ -> و
     .replace(/[ئ]/g, 'ي') // ئ -> ي
     .replace(/[^ب-ي]/g, '') // drop alef, hamza and anything that is not a letter
+  if (SKELETONS.size > 50000) SKELETONS.clear()
+  SKELETONS.set(word, s)
+  return s
 }
 
 /** Levenshtein distance between two strings. */
@@ -32,20 +41,29 @@ export function similarity(a, b) {
 
 /** Same word? Short words must be spelled the same; longer ones may differ by a letter (speech engines slip). */
 export function sameWord(a, b) {
+  const key = a + '\u0000' + b
+  let r = SAME.get(key)
+  if (r !== undefined) return r
   const s = similarity(a, b)
-  return Math.min(skeleton(a).length, skeleton(b).length) <= 2 ? s === 1 : s >= 0.75
+  r = Math.min(skeleton(a).length, skeleton(b).length) <= 2 ? s === 1 : s >= 0.75
+  if (SAME.size > 200000) SAME.clear()
+  SAME.set(key, r)
+  return r
 }
 
 export const tokens = (text) => normalizeArabic(text).split(' ').filter((w) => /[ء-ي]/.test(w))
 
 // said around a recitation but not part of the surah's text
 const OPENERS = [tokens('أعوذ بالله من الشيطان الرجيم'), tokens('بسم الله الرحمن الرحيم')]
-const CLOSER = tokens('صدق الله العظيم')
+// said after reciting (longest first): never a mistake. Not in the Qur'an as phrases, so safe to drop before matching.
+const CLOSERS = ['صدق الله العظيم', 'جزاكم الله خيرا', 'جزاك الله خيرا'].map(tokens)
+// "amin" after Al-Fatihah: also a word of the Qur'an (رسول أمين), so only ignored when left over after matching
+const AFTERWORDS = tokens('آمين')
 
-/** Remove the isti'adha / basmala at the start (unless the basmala is the text itself) and "sadaqa Allahu al-'azim". */
-export function trimExtras(heard, { keepBasmala = false } = {}) {
+/** Remove the isti'adha / basmala at the start (unless the basmala is the text itself) and what is said after reciting. */
+export function trimExtras(heard, { keepBasmala = false, openers = true } = {}) {
   let h = heard.slice()
-  let changed = true
+  let changed = openers
   while (changed) {
     changed = false
     for (const [k, op] of OPENERS.entries()) {
@@ -53,7 +71,9 @@ export function trimExtras(heard, { keepBasmala = false } = {}) {
       if (h.length >= op.length && op.every((w, i) => sameWord(h[i], w))) { h = h.slice(op.length); changed = true }
     }
   }
-  if (h.length >= CLOSER.length && CLOSER.every((w, i) => sameWord(h[h.length - CLOSER.length + i], w))) h = h.slice(0, -CLOSER.length)
+  for (const c of CLOSERS) {
+    if (h.length >= c.length && c.every((w, i) => sameWord(h[h.length - c.length + i], w))) { h = h.slice(0, -c.length); break }
+  }
   return h
 }
 
@@ -138,6 +158,7 @@ export class Tracker {
   hear(text, final = false) {
     let heard = tokens(text)
     if (this.sessionStart === 0 || !this.sessionLocated) heard = trimExtras(heard, { keepBasmala: this.basmalaIsText && this.sessionStart === 0 })
+    else heard = trimExtras(heard, { keepBasmala: true, openers: false })
     if (!heard.length) return this.view()
     if (!this.sessionLocated && heard.length >= 3) {
       // the reciter may have started somewhere else: follow them if the start does not fit where we are
@@ -145,34 +166,100 @@ export class Tracker {
       if (here > this.sessionStart) { this.sessionStart = this.pos = here }
       this.sessionLocated = true
     }
-    const window = this.expected.slice(this.sessionStart, this.sessionStart + heard.length * 2 + 12)
-    const steps = align(window, heard)
     const state = this.state.slice(), got = this.heard.slice()
-    let pos = this.sessionStart, extras = 0, lastOk = -1
+    const { pos, extras } = this.follow(this.sessionStart, heard, final, state, got, 0)
+    if (final) { this.state = state; this.heard = got; this.extras += extras; this.pos = pos; this.live = { pos, state: null } }
+    else this.live = { pos, state }
+    return this.view()
+  }
+
+  /**
+   * Match `heard` against the text from word `start`, writing into state/got. When the reciter leaves out an ayah
+   * (or more), the words after the gap fit further on: everything in between is marked skipped and matching goes on
+   * from there. Returns { pos, extras }.
+   */
+  follow(start, heard, final, state, got, depth) {
+    const window = this.expected.slice(start, start + heard.length * 2 + 12)
+    const steps = align(window, heard)
+
+    // three heard words in a row that do not fit here: did the reciter jump ahead?
+    if (depth < 8) {
+      const okAt = new Array(heard.length).fill(false)
+      for (const s of steps) if (s.op === 'ok') okAt[s.h] = true
+      for (let h = 0; h + 2 < heard.length; h++) {
+        if (okAt[h] || okAt[h + 1] || okAt[h + 2]) continue
+        // where the reciter had got to before these words
+        let reached = start
+        for (const s of steps) if (s.h != null && s.h < h && s.e != null && s.op !== 'extra') reached = Math.max(reached, start + s.e + 1)
+        const tail = heard.slice(h)
+        if (!final && tail.length < 4) break // the engine may still change these words
+        if (this.repeats(tail, reached)) break // going back over words already said: not a mistake
+        const p = this.find(tail, reached + 1)
+        if (p < 0) break
+        // keep what came before the jump, mark the gap, carry on after it
+        const before = this.follow(start, heard.slice(0, h), true, state, got, depth + 1)
+        for (let k = before.pos; k < p; k++) if (state[k] === 'pending' || state[k] === 'skip') { state[k] = 'skip'; got[k] = '' }
+        const after = this.follow(p, tail, final, state, got, depth + 1)
+        return { pos: after.pos, extras: before.extras + after.extras }
+      }
+    }
+
+    let pos = start, extras = 0, lastOk = -1
     steps.forEach((s, idx) => { if (s.op === 'ok') lastOk = idx })
     steps.forEach((s, idx) => {
       if (s.op === 'extra') { if (final) extras++; return }
-      const k = this.sessionStart + s.e
+      const k = start + s.e
       if (s.op === 'ok') { state[k] = 'ok'; got[k] = ''; pos = k + 1; return }
       // a wrong or skipped word only counts once the reciter has gone past it (or the text is final)
       if (idx > lastOk && !final) return
       if (s.op === 'wrong') { state[k] = 'wrong'; got[k] = heard[s.h]; pos = k + 1 }
       else if (idx < lastOk) state[k] = 'skip'
     })
-    // the last words said, with nothing after them to show what they were meant to be: once final, a word that
-    // looks a little like the next expected word is a wrong attempt at it (unrelated chatter stays "extra")
+    // the last words said, with nothing after them to show what they were meant to be. Once final they are wrong
+    // attempts at the next words, unless the reciter was repeating, or saying "amin"
     if (final) {
       let t = steps.length
       while (t > 0 && steps[t - 1].op === 'extra') t--
-      for (; t < steps.length && pos < this.words.length; t++) {
-        const said = heard[steps[t].h]
-        if (similarity(said, this.expected[pos]) < 0.34) break
-        state[pos] = 'wrong'; got[pos] = said; pos++; extras--
+      const tail = steps.slice(t).map((s) => heard[s.h])
+      const amin = tail.length === AFTERWORDS.length && AFTERWORDS.every((w, i) => sameWord(tail[i], w))
+      if (tail.length && !amin && !this.repeats(tail, pos)) {
+        if (tail.length <= 3) {
+          for (const said of tail) { if (pos >= this.words.length) break; state[pos] = 'wrong'; got[pos] = said; pos++; extras-- }
+        } else if (pos < this.words.length) {
+          // a whole phrase that fits nowhere: show where it went wrong, on the next word
+          state[pos] = 'wrong'; got[pos] = tail.slice(0, 3).join(' ') + ' …'; pos++; extras--
+        }
       }
     }
-    if (final) { this.state = state; this.heard = got; this.extras += extras; this.pos = pos; this.live = { pos, state: null } }
-    else this.live = { pos, state }
-    return this.view()
+    return { pos, extras }
+  }
+
+  /** Is `said` the reciter going back over words just before `pos` (repeating to get it right)? */
+  repeats(said, pos) {
+    const k = Math.min(3, said.length)
+    if (!k || pos === 0) return false
+    for (let p = Math.max(0, pos - 40); p < pos; p++) {
+      let n = 0
+      for (let i = 0; i < k && p + i < this.expected.length; i++) if (sameWord(said[i], this.expected[p + i])) n++
+      if (n === k) return true
+    }
+    return false
+  }
+
+  /** Where `said` fits further on, from word `from` (at most a few pages ahead). -1 if nowhere. */
+  find(said, from) {
+    const k = Math.min(4, said.length)
+    if (k < 3) return -1
+    const need = k === 3 ? 3 : k - 1 // of four words one may be misheard; three must all fit
+    const last = Math.min(this.expected.length - k, from + 800)
+    for (let p = from; p <= last; p++) {
+      // cheap first look: one of the first two words must be there
+      if (!sameWord(said[0], this.expected[p]) && !sameWord(said[1], this.expected[p + 1])) continue
+      let n = 0
+      for (let i = 0; i < k; i++) if (sameWord(said[i], this.expected[p + i])) n++
+      if (n >= need) return p
+    }
+    return -1
   }
 
   /** The engine stopped and will start a fresh session: the next text continues from where we are. */
@@ -185,6 +272,29 @@ export class Tracker {
     state.forEach((s, k) => { if (s === 'wrong' || s === 'skip') mistakes.push({ k, type: s, expected: this.words[k].ar, heard: this.heard[k], a: this.words[k].a }) })
     return { state, heard: this.heard, pos: this.live.pos ?? this.pos, done, total: this.words.length, mistakes, extras: this.extras, finished: done === this.words.length }
   }
+}
+
+/**
+ * Mistakes for the summary: a run of skipped words becomes one entry. Whole skipped ayat are named as such.
+ * Returns [{ type, k, a, expected, heard?, count, ayat? }] where ayat = [from, to] when every word of them was skipped.
+ */
+export function groupMistakes(mistakes, words) {
+  const out = []
+  for (const m of mistakes) {
+    const prev = out[out.length - 1]
+    if (m.type === 'skip' && prev?.type === 'skip' && prev.k + prev.count === m.k) { prev.count++; continue }
+    out.push({ ...m, count: 1 })
+  }
+  for (const g of out) {
+    if (g.type !== 'skip' || g.count === 1) continue
+    const first = words[g.k], last = words[g.k + g.count - 1]
+    const startsAyah = first.i === 0
+    const endsAyah = !words[g.k + g.count] || words[g.k + g.count].a !== last.a
+    if (startsAyah && endsAyah) g.ayat = [first.a, last.a]
+    const shown = words.slice(g.k, g.k + Math.min(g.count, 4)).map((w) => w.ar).join(' ')
+    g.expected = g.count > 4 ? `${shown} …` : shown
+  }
+  return out
 }
 
 /** Accuracy for a finished (or stopped) recitation: share of recited words that were right. */

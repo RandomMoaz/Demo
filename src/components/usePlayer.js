@@ -80,6 +80,14 @@ export default function usePlayer(file, lastAyah, onPos) {
       const ws = word ? wordSpan(fileRef.current, ayah, word) : null
       start(ayah, ws ? ws[0] : (fileRef.current.kind === 'surah' ? null : 0))
     },
+    /** Just one ayah, then stop. */
+    playAyah(ayah) {
+      const s = st.current
+      s.left = 1
+      const span = ayahSpan(fileRef.current, ayah)
+      if (!span) return
+      start(ayah, fileRef.current.kind === 'surah' ? span[0] : 0, span[1] ?? Infinity)
+    },
     /** Just one word: how it should sound. */
     playWord(ayah, word) {
       const ws = wordSpan(fileRef.current, ayah, word)

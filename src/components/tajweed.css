@@ -1,0 +1,30 @@
+/* ---------------- Tajweed colours (Mushaf and Recite) ---------------- */
+:root{
+  --tj-madd:#C62828; --tj-madd2:#E65100; --tj-ghunnah:#2E7D32; --tj-ikhfa:#8E24AA; --tj-idgham:#3F51B5;
+  --tj-idghamNo:#6B7F8C; --tj-iqlab:#00897B; --tj-qalqalah:#0277BD; --tj-silent:#9A9A96;
+}
+[data-theme="night"]{
+  --tj-madd:#FF7B72; --tj-madd2:#FFA657; --tj-ghunnah:#7EE787; --tj-ikhfa:#D2A8FF; --tj-idgham:#A5B4FC;
+  --tj-idghamNo:#A9B8C2; --tj-iqlab:#56D4C2; --tj-qalqalah:#5CCBFF; --tj-silent:#76767A;
+}
+.tj-madd{ color:var(--tj-madd); } .tj-madd2{ color:var(--tj-madd2); } .tj-ghunnah{ color:var(--tj-ghunnah); }
+.tj-ikhfa{ color:var(--tj-ikhfa); } .tj-idgham{ color:var(--tj-idgham); } .tj-idghamNo{ color:var(--tj-idghamNo); }
+.tj-iqlab{ color:var(--tj-iqlab); } .tj-qalqalah{ color:var(--tj-qalqalah); } .tj-silent{ color:var(--tj-silent); }
+
+.tj-legend{ margin:0 0 14px; padding:10px 12px; border-radius:14px; background:var(--surface); border:1px solid var(--line); font-size:12.5px; }
+.tj-legend summary{ display:flex; flex-direction:column; gap:8px; cursor:pointer; list-style:none; }
+.tj-legend summary::-webkit-details-marker{ display:none; }
+.tj-legend-h{ font-size:11.5px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+.tj-legend-h::after{ content:" ▾"; }
+.tj-legend[open] .tj-legend-h::after{ content:" ▴"; }
+.tj-chips{ display:flex; flex-wrap:wrap; gap:6px 10px; }
+.tj-chip{ display:inline-flex; align-items:center; gap:5px; font-weight:700; }
+.tj-chip i{ width:10px; height:10px; border-radius:50%; background:currentColor; }
+.tj-legend ul{ list-style:none; display:flex; flex-direction:column; gap:7px; margin-top:10px; padding-top:10px; border-top:1px solid var(--line); line-height:1.5; color:var(--ink); }
+.tj-legend li b{ font-weight:800; }
+
+/* Recite: a checked word keeps its tajweed colours; a mistake is red all through */
+.rc-w.s-wrong .tj, .rc-w.s-skip .tj{ color:inherit; }
+.rc-tj .rc-w.s-ok{ color:var(--ink); box-shadow:inset 0 -2px 0 color-mix(in srgb, var(--accent) 55%, transparent); }
+.rc-tj .rc-w.s-ok.now{ box-shadow:inset 0 -3px 0 var(--accent); }
+.rc-w.hidden .tj{ color:inherit; }

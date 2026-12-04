@@ -1,9 +1,11 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { useApp } from '../context/AppContext'
 import { SURAHS, ADHKAR, loadQuran } from '../lib/quran'
 import WordByWord, { hasWordByWord, wbwText } from '../components/WordByWord'
 import Recite, { reciteText } from '../components/Recite'
 import MushafListen from '../components/MushafListen'
+import { useTajweed, TajweedLegend, tajweedText } from '../components/Tajweed'
+import { rulesIn } from '../lib/tajweed'
 
 const Back = ({ onClick }) => (
   <button className="back-ic" onClick={onClick} aria-label="back">
@@ -13,7 +15,7 @@ const Back = ({ onClick }) => (
 
 /* ---------------- Mushaf (Quran reader) ---------------- */
 export function Mushaf() {
-  const { t, lang, go , back} = useApp()
+  const { t, lang, go, back, payload } = useApp()
   const [surah, setSurah] = useState(null)
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -22,9 +24,11 @@ export function Mushaf() {
   const [fontSize, setFontSize] = useState(() => Number(localStorage.getItem('mc_quran_fs')) || 27)
   const [wbw, setWbw] = useState(false) // word-by-word study (Al-Fatihah, Al-Kawthar, An-Nas)
   const [recite, setRecite] = useState(false) // recite aloud and get checked
+  const [tajweed, setTajweed] = useTajweed(payload?.tajweed ? true : null) // with or without tajweed colours
   const showTr = lang !== 'ar'
 
   useEffect(() => { localStorage.setItem('mc_quran_fs', String(fontSize)) }, [fontSize])
+  const tjRules = useMemo(() => (tajweed && data ? rulesIn(data.ayat.map((a) => a.ar)) : []), [tajweed, data])
 
   useEffect(() => {
     if (!surah) return
@@ -60,6 +64,7 @@ export function Mushaf() {
           {/* font size controls */}
           <div dir="ltr" style={{ marginInlineStart: 'auto', display: 'flex', gap: 6 }}>
             <button className={`wbw-toggle${recite ? ' on' : ''}`} aria-pressed={recite} onClick={() => { setRecite(!recite); setWbw(false) }}>{reciteText(lang).toggle}</button>
+            <button className={`wbw-toggle tj-toggle${tajweed ? ' on' : ''}`} aria-pressed={tajweed} title={tajweed ? tajweedText(lang).on : tajweedText(lang).off} onClick={() => { setTajweed(!tajweed); setWbw(false) }}>{tajweedText(lang).toggle}</button>
             {hasWordByWord(surah) && (
               <button className={`wbw-toggle${wbw ? ' on' : ''}`} aria-pressed={wbw} onClick={() => { setWbw(!wbw); setRecite(false) }}>{wbwText(lang).toggle}</button>
             )}
@@ -78,11 +83,12 @@ export function Mushaf() {
           {loading && <p style={{ color: 'var(--muted)', textAlign: 'center', padding: 20 }}>… {t.qLoading}</p>}
           {error && <p style={{ color: 'var(--coral)', textAlign: 'center', padding: 20 }}>{t.qError}</p>}
 
+          {data && tajweed && !(wbw && hasWordByWord(surah)) && <TajweedLegend rules={tjRules} lang={lang} />}
           {data && wbw && hasWordByWord(surah) && <WordByWord surah={surah} lang={lang} fontSize={Math.round(fontSize * 0.85)} />}
-          {data && recite && <Recite key={surah} surah={surah} ayat={data.ayat} lang={lang} fontSize={fontSize} />}
+          {data && recite && <Recite key={surah} surah={surah} ayat={data.ayat} lang={lang} fontSize={fontSize} tajweed={tajweed} />}
 
           {data && !(wbw && hasWordByWord(surah)) && !recite && (
-            <MushafListen key={surah} surah={surah} ayat={data.ayat} lang={lang} fontSize={fontSize} />
+            <MushafListen key={surah} surah={surah} ayat={data.ayat} lang={lang} fontSize={fontSize} tajweed={tajweed} />
           )}
 
           {showTr && data && !(wbw && hasWordByWord(surah)) && !recite && (
