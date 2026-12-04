@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Tracker, score } from '../lib/recite'
 import { createListener, speechSupported } from '../lib/speech'
-import { activeAt, ayahSpan, wordSpan } from '../lib/recitation'
-import { loadReciters, loadRecitation } from '../lib/reciters'
+import usePlayer from './usePlayer'
+import './mushafListen.css'
+import { loadReciters, loadRecitation, reciterName } from '../lib/reciters'
 import { loadHistory, saveHistory, addSession, clearPracticed, streak, weakWords, bestScore, today as todayStats } from '../lib/reciteHistory'
 
 const T = {
@@ -49,22 +50,22 @@ export const reciteText = (lang) => T[lang] || T.en
 const MORE = {
   en: { recite: 'Recite', listen: 'Listen', memorize: 'Memorise', show: 'Show text', hideAll: 'Hide', first: 'First letters', play: 'Play', pause: 'Pause',
     speed: 'Speed', repeat: (n) => (n === 1 ? 'No repeat' : `Repeat ×${n}`), reciter: 'Reciter', hear: 'Hear it', tapListen: 'Tap a word to play from there.',
-    streak: (n) => `${n}-day streak`, todayAyat: (n) => `${n} ayat today`, weak: 'Words you often miss here', times: (n) => `${n}×`, best: (s) => `Best: ${s}%`, noReciter: 'Add a reciter to listen along (see scripts/qul).' },
+    streak: (n) => `${n}-day streak`, todayAyat: (n) => `${n} ayat today`, weak: 'Words you often miss here', times: (n) => `${n}×`, best: (s) => `Best: ${s}%`, noReciter: 'Add a reciter to listen along (see scripts/qul).', loading: 'Loading the recitation…', loadErr: 'Couldn’t load the recitation. Check your connection.', retry: 'Try again' },
   ar: { recite: 'تسميع', listen: 'استماع', memorize: 'حفظ', show: 'إظهار النص', hideAll: 'إخفاء', first: 'أوائل الكلمات', play: 'تشغيل', pause: 'إيقاف مؤقت',
     speed: 'السرعة', repeat: (n) => (n === 1 ? 'بلا تكرار' : `تكرار ×${n}`), reciter: 'القارئ', hear: 'استمع إليها', tapListen: 'اضغط كلمة ليبدأ التشغيل منها.',
-    streak: (n) => `${n} أيام متتالية`, todayAyat: (n) => `${n} آيات اليوم`, weak: 'كلمات تخطئ فيها كثيرًا هنا', times: (n) => `${n} مرات`, best: (s) => `الأفضل: ${s}٪`, noReciter: 'أضف قارئًا للاستماع (انظر scripts/qul).' },
+    streak: (n) => `${n} أيام متتالية`, todayAyat: (n) => `${n} آيات اليوم`, weak: 'كلمات تخطئ فيها كثيرًا هنا', times: (n) => `${n} مرات`, best: (s) => `الأفضل: ${s}٪`, noReciter: 'أضف قارئًا للاستماع (انظر scripts/qul).', loading: 'جارٍ تحميل التلاوة…', loadErr: 'تعذّر تحميل التلاوة. تحقّق من اتصالك.', retry: 'أعد المحاولة' },
   de: { recite: 'Rezitieren', listen: 'Anhören', memorize: 'Auswendig lernen', show: 'Text zeigen', hideAll: 'Verbergen', first: 'Anfangsbuchstaben', play: 'Abspielen', pause: 'Pause',
     speed: 'Tempo', repeat: (n) => (n === 1 ? 'Keine Wiederholung' : `Wiederholen ×${n}`), reciter: 'Rezitator', hear: 'Anhören', tapListen: 'Tippe auf ein Wort, um dort zu starten.',
-    streak: (n) => `${n} Tage in Folge`, todayAyat: (n) => `${n} Verse heute`, weak: 'Wörter, die du hier oft verfehlst', times: (n) => `${n}×`, best: (s) => `Bestwert: ${s} %`, noReciter: 'Füge einen Rezitator hinzu (siehe scripts/qul).' },
+    streak: (n) => `${n} Tage in Folge`, todayAyat: (n) => `${n} Verse heute`, weak: 'Wörter, die du hier oft verfehlst', times: (n) => `${n}×`, best: (s) => `Bestwert: ${s} %`, noReciter: 'Füge einen Rezitator hinzu (siehe scripts/qul).', loading: 'Rezitation wird geladen…', loadErr: 'Die Rezitation konnte nicht geladen werden. Prüfe deine Verbindung.', retry: 'Erneut versuchen' },
   fr: { recite: 'Réciter', listen: 'Écouter', memorize: 'Mémoriser', show: 'Afficher le texte', hideAll: 'Masquer', first: 'Premières lettres', play: 'Lire', pause: 'Pause',
     speed: 'Vitesse', repeat: (n) => (n === 1 ? 'Sans répétition' : `Répéter ×${n}`), reciter: 'Récitateur', hear: 'L’écouter', tapListen: 'Touchez un mot pour lire à partir de là.',
-    streak: (n) => `${n} jours d’affilée`, todayAyat: (n) => `${n} versets aujourd’hui`, weak: 'Mots que vous manquez souvent ici', times: (n) => `${n}×`, best: (s) => `Meilleur : ${s} %`, noReciter: 'Ajoutez un récitateur pour écouter (voir scripts/qul).' },
+    streak: (n) => `${n} jours d’affilée`, todayAyat: (n) => `${n} versets aujourd’hui`, weak: 'Mots que vous manquez souvent ici', times: (n) => `${n}×`, best: (s) => `Meilleur : ${s} %`, noReciter: 'Ajoutez un récitateur pour écouter (voir scripts/qul).', loading: 'Chargement de la récitation…', loadErr: 'Impossible de charger la récitation. Vérifiez votre connexion.', retry: 'Réessayer' },
   es: { recite: 'Recitar', listen: 'Escuchar', memorize: 'Memorizar', show: 'Mostrar texto', hideAll: 'Ocultar', first: 'Primeras letras', play: 'Reproducir', pause: 'Pausa',
     speed: 'Velocidad', repeat: (n) => (n === 1 ? 'Sin repetir' : `Repetir ×${n}`), reciter: 'Recitador', hear: 'Escucharla', tapListen: 'Toca una palabra para reproducir desde ahí.',
-    streak: (n) => `${n} días seguidos`, todayAyat: (n) => `${n} aleyas hoy`, weak: 'Palabras que sueles fallar aquí', times: (n) => `${n}×`, best: (s) => `Mejor: ${s} %`, noReciter: 'Añade un recitador para escuchar (ver scripts/qul).' },
+    streak: (n) => `${n} días seguidos`, todayAyat: (n) => `${n} aleyas hoy`, weak: 'Palabras que sueles fallar aquí', times: (n) => `${n}×`, best: (s) => `Mejor: ${s} %`, noReciter: 'Añade un recitador para escuchar (ver scripts/qul).', loading: 'Cargando la recitación…', loadErr: 'No se pudo cargar la recitación. Revisa tu conexión.', retry: 'Reintentar' },
   ja: { recite: '暗唱', listen: '聴く', memorize: '暗記', show: '本文を表示', hideAll: '隠す', first: '頭文字だけ', play: '再生', pause: '一時停止',
     speed: '速度', repeat: (n) => (n === 1 ? 'くり返しなし' : `${n}回くり返す`), reciter: '朗誦者', hear: '聴く', tapListen: '単語をタップするとそこから再生します。',
-    streak: (n) => `${n}日連続`, todayAyat: (n) => `今日${n}節`, weak: 'ここでよく間違える単語', times: (n) => `${n}回`, best: (s) => `最高: ${s}%`, noReciter: '朗誦者を追加すると聴けます（scripts/qul 参照）。' },
+    streak: (n) => `${n}日連続`, todayAyat: (n) => `今日${n}節`, weak: 'ここでよく間違える単語', times: (n) => `${n}回`, best: (s) => `最高: ${s}%`, noReciter: '朗誦者を追加すると聴けます（scripts/qul 参照）。', loading: '朗誦を読み込み中…', loadErr: '朗誦を読み込めませんでした。接続を確認してください。', retry: 'もう一度' },
 }
 const S = (lang) => ({ ...(T[lang] || T.en), ...(MORE[lang] || MORE.en) })
 
@@ -86,91 +87,6 @@ function firstLetter(word) {
   return `${word[0]}ـ`
 }
 
-/**
- * Plays a QUL reciter with word timings: follows the active word, repeats an ayah, plays one word on its own.
- * file is an app recitation file (src/lib/recitation.js).
- */
-function usePlayer(file, lastAyah, onPos) {
-  const audio = useRef(null)
-  const st = useRef({ ayah: 1, left: 1, repeat: 1, stopAt: null, raf: 0 })
-  const [playing, setPlaying] = useState(false)
-  const [speed, setSpeedState] = useState(1)
-  const posRef = useRef(onPos); posRef.current = onPos
-  // the audio element's handlers outlive renders: read the current reciter and speed through refs
-  const fileRef = useRef(file); fileRef.current = file
-  const speedRef = useRef(speed); speedRef.current = speed
-
-  function el() {
-    if (!audio.current) {
-      const a = new Audio()
-      a.preload = 'auto'
-      a.addEventListener('ended', () => ended())
-      a.addEventListener('pause', () => setPlaying(false))
-      a.addEventListener('play', () => setPlaying(true))
-      audio.current = a
-    }
-    return audio.current
-  }
-  function tick() {
-    const a = audio.current, s = st.current
-    if (!a || a.paused) return
-    const ms = a.currentTime * 1000
-    if (s.stopAt != null && ms >= s.stopAt) { a.pause(); s.stopAt = null; return }
-    if (fileRef.current.kind === 'surah') {
-      const span = ayahSpan(fileRef.current, s.ayah)
-      if (span && ms >= span[1]) {
-        if (s.left > 1) { s.left--; a.currentTime = span[0] / 1000 } // repeat this ayah
-        else { s.left = s.repeat; s.ayah = Math.min(s.ayah + 1, lastAyah) }
-      }
-    }
-    const at = activeAt(fileRef.current, ms, fileRef.current.kind === 'ayah' ? s.ayah : null)
-    posRef.current(at)
-    s.raf = requestAnimationFrame(tick)
-  }
-  function ended() {
-    const s = st.current
-    if (fileRef.current.kind === 'ayah' && s.stopAt == null) {
-      if (s.left > 1) { s.left--; start(s.ayah, 0); return }
-      if (s.ayah < lastAyah && fileRef.current.ayahs[s.ayah + 1]) { s.left = s.repeat; start(s.ayah + 1, 0); return }
-    }
-    setPlaying(false); posRef.current({ ayah: null, word: 0 })
-  }
-  function start(ayah, fromMs, stopAt = null) {
-    const a = el(), s = st.current
-    s.ayah = ayah; s.stopAt = stopAt
-    const src = fileRef.current.kind === 'surah' ? fileRef.current.audio : fileRef.current.ayahs[ayah]?.audio
-    if (!src) return
-    const go = () => {
-      a.currentTime = (fileRef.current.kind === 'surah' && fromMs == null ? ayahSpan(fileRef.current, ayah)[0] : fromMs || 0) / 1000
-      a.playbackRate = speedRef.current
-      a.play().then(() => { cancelAnimationFrame(s.raf); s.raf = requestAnimationFrame(tick) }, () => setPlaying(false))
-    }
-    if (!a.src.endsWith(src)) { a.src = src; a.addEventListener('loadedmetadata', go, { once: true }); a.load() } else go()
-  }
-  const api = {
-    playing, speed,
-    /** Play from an ayah (and word), carrying on to the end of the surah. */
-    playFrom(ayah, word = 0) {
-      const s = st.current
-      s.left = s.repeat
-      const ws = word ? wordSpan(fileRef.current, ayah, word) : null
-      start(ayah, ws ? ws[0] : (fileRef.current.kind === 'surah' ? null : 0))
-    },
-    /** Just one word: how it should sound. */
-    playWord(ayah, word) {
-      const ws = wordSpan(fileRef.current, ayah, word)
-      if (ws) start(ayah, ws[0], ws[1])
-    },
-    pause() { audio.current?.pause() },
-    resume() { if (audio.current?.src) { audio.current.play(); cancelAnimationFrame(st.current.raf); st.current.raf = requestAnimationFrame(tick) } },
-    setRepeat(n) { st.current.repeat = n; st.current.left = n },
-    setSpeed(v) { setSpeedState(v); if (audio.current) audio.current.playbackRate = v },
-    stop() { const a = audio.current; if (a) { a.pause(); a.removeAttribute('src') } cancelAnimationFrame(st.current.raf); posRef.current({ ayah: null, word: 0 }) },
-  }
-  useEffect(() => () => { audio.current?.pause(); cancelAnimationFrame(st.current.raf) }, [])
-  return api
-}
-
 /** Recite a surah aloud and see each word checked (words, not tajweed); or listen to a reciter word by word. */
 export default function Recite({ surah, ayat, lang, fontSize = 27 }) {
   const t = S(lang)
@@ -188,6 +104,8 @@ export default function Recite({ surah, ayat, lang, fontSize = 27 }) {
   const [reciters, setReciters] = useState([])
   const [reciter, setReciter] = useState(null)
   const [file, setFile] = useState(null)
+  const [fileErr, setFileErr] = useState(false) // the recitation could not be loaded (offline)
+  const [reload, setReload] = useState(0)
   const [pos, setPos] = useState({ ayah: null, word: 0 }) // the reciter's word while listening
   const [repeat, setRepeatState] = useState(1)
   const listener = useRef(null)
@@ -198,7 +116,12 @@ export default function Recite({ surah, ayat, lang, fontSize = 27 }) {
 
   // reciters installed in this app (none: no Listen tab, the check still works)
   useEffect(() => { loadReciters().then((list) => { const ok = list.filter((r) => r.surahs.includes(surah)); setReciters(ok); setReciter((r) => r || ok[0]?.slug || null) }) }, [surah])
-  useEffect(() => { setFile(null); if (reciter) loadRecitation(reciter, surah).then(setFile) }, [reciter, surah])
+  useEffect(() => {
+    let alive = true
+    setFile(null); setFileErr(false)
+    if (reciter) loadRecitation(reciter, surah).then((f) => { if (alive) { setFile(f); setFileErr(!f) } })
+    return () => { alive = false }
+  }, [reciter, surah, reload])
 
   useEffect(() => {
     const l = createListener({
@@ -376,7 +299,7 @@ export default function Recite({ surah, ayat, lang, fontSize = 27 }) {
           {reciters.length > 1 && (
             <label className="rc-reciter">{t.reciter}
               <select value={reciter || ''} onChange={(e) => { player.stop(); setReciter(e.target.value) }}>
-                {reciters.map((r) => <option key={r.slug} value={r.slug}>{r.name}</option>)}
+                {reciters.map((r) => <option key={r.slug} value={r.slug}>{reciterName(r, lang)}</option>)}
               </select>
             </label>
           )}
@@ -390,7 +313,10 @@ export default function Recite({ surah, ayat, lang, fontSize = 27 }) {
             </button>
             <button type="button" className="rc-chip latin" onClick={() => player.setSpeed(SPEEDS[(SPEEDS.indexOf(player.speed) + 1) % SPEEDS.length])} aria-label={t.speed}>⏱ {player.speed}×</button>
           </div>
-          <p className="rc-note">{reciters.find((r) => r.slug === reciter)?.name} · QUL — qul.tarteel.ai</p>
+          {(fileErr || player.failed) ? (
+            <p className="rc-status err" role="alert">{t.loadErr} <button type="button" className="rc-retry" onClick={() => { player.stop(); setReload((n) => n + 1) }}>{t.retry}</button></p>
+          ) : (!file || player.buffering) ? <p className="rc-status" role="status">{t.loading}</p> : null}
+          <p className="rc-note">{reciterName(reciters.find((r) => r.slug === reciter), lang)} · {reciters.find((r) => r.slug === reciter)?.source || 'QUL — qul.tarteel.ai'}</p>
         </div>
       )}
     </div>
