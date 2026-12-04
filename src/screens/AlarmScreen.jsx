@@ -1,9 +1,7 @@
-// Prayer alarm screen: the next prayer, one switch per prayer, and a sheet for each alarm's details.
+// Prayer alarms: one switch per prayer, other alarms, and a sheet for each alarm's details. Hosted by Reminders.jsx.
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useApp } from '../context/AppContext'
 import { fmtTime, prayerTimes, nextPrayer } from '../lib/prayerTimes'
-import { notifyStatus, askNotifyPermission } from '../lib/notify'
-import { getLocation, saveLocation } from '../lib/location'
 import { formatDuration } from '../lib/route'
 import {
   useAlarms, addAlarm, updateAlarm, removeAlarm, restoreAlarm, savePrayerAlarm, ring, unlockAudio, todaysTimes, alarmTime,
@@ -174,16 +172,11 @@ const NEW = {
   },
 }
 
-const T = (lang) => ({ ...(ALM[lang] || ALM.en), ...(NEW[lang] || NEW.en) })
+export const alarmText = (lang) => ({ ...(ALM[lang] || ALM.en), ...(NEW[lang] || NEW.en) })
+const T = alarmText
 
 const TASK_IC = { none: '👆', math: '➕', scramble: '🔤', sort: '🔢', path: '🧩' }
 const OFFSETS = { min: -60, max: 60, step: 5 }
-
-const Back = ({ onClick }) => (
-  <button className="back-ic" onClick={onClick} aria-label="back">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
-  </button>
-)
 
 const Seg = ({ value, options, onChange, label }) => (
   <div className="alm-seg" role="radiogroup" aria-label={label}>
@@ -199,9 +192,10 @@ const Switch = ({ on, onChange, label }) => (
 
 const offsetText = (s, m, num = String) => (!m ? s.atAdhan : m < 0 ? s.before(num(-m)) : s.after(num(m)))
 
-/** The prayer alarm screen: next prayer, one switch per prayer, an editor sheet for the details. */
-export default function AlarmScreen() {
-  const { t, lang, back, loc, setLoc } = useApp()
+/** Prayer alarms and other alarms, with the editor sheet. Shown in the Alarms & reminders hub.
+ *  request: { prayer } or { id } (with a fresh n) opens that alarm's sheet; askAlerts asks for notifications once. */
+export function AlarmPanel({ request = null, askAlerts = () => {} }) {
+  const { lang, loc } = useApp()
   const s = T(lang)
   const isAr = lang === 'ar'
   const locale = localeOf(lang)
@@ -220,7 +214,6 @@ export default function AlarmScreen() {
 
   const [edit, setEdit] = useState(null) // the alarm being edited: a draft object
   const [toast, setToast] = useState(null) // { text, undo }
-  const [notify, setNotify] = useState(() => notifyStatus())
   const toastTimer = useRef(null)
 
   const at = (hhmm) => fmtTime(hmToDate(hhmm), lang)
@@ -236,10 +229,6 @@ export default function AlarmScreen() {
     toastTimer.current = setTimeout(() => setToast(null), 4500)
   }
   useEffect(() => () => clearTimeout(toastTimer.current), [])
-
-  function askAlerts() {
-    if (notify === 'default') askNotifyPermission().then(() => setNotify(notifyStatus()), () => setNotify(notifyStatus()))
-  }
 
   /** The switch on a prayer row: on with sensible defaults (Fajr gets a wake-up task), or off. */
   function togglePrayer(k, on) {
@@ -262,81 +251,49 @@ export default function AlarmScreen() {
   }
   const openCustom = (a) => setEdit(a ? { ...a } : { prayer: null, time: '', repeat: 'daily', days: [], task: null, level: 'medium', offset: 0, isNew: true })
 
-  function locate() {
-    getLocation().then((l) => { setLoc(l); saveLocation(l) }, () => say(s.blocked))
-  }
+  // the hub asks to open an alarm (a tap on "Coming up" or on the next-prayer card)
+  useEffect(() => {
+    if (!request) return
+    if (request.prayer) openPrayer(request.prayer)
+    else if (request.id) { const a = alarms.find((x) => x.id === request.id); if (a) (a.prayer ? openPrayer(a.prayer) : openCustom(a)) }
+  }, [request]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="alm2" dir={t.dir}>
-      <div className="feat-top">
-        <Back onClick={back} />
-        <div><div className="h1">{t.alarmH1}</div><div className="h2">{t.alarmH2}</div></div>
-        <span className="ar-tag">منبّه</span>
-      </div>
-      <div className="feat-body alm">
-        {/* the next prayer, and whether its alarm is on */}
-        <section className={`alm-next p-${next.key}`}>
-          <div className="alm-next-l">
-            <span className="alm-eyebrow">{s.next}</span>
-            <b>{nm(next.key)}{!isAr && <span lang="ar"> {next.ar}</span>}</b>
-            <span className="alm-next-t latin">{fmtTime(next.date, lang)} · {s.inX(formatDuration(next.ms / 1000, locale))}</span>
-          </div>
-          <button type="button" className={`alm-next-chip${byPrayer[next.key]?.on !== false && byPrayer[next.key] ? ' on' : ''}`} onClick={() => openPrayer(next.key)}>
-            {byPrayer[next.key] && byPrayer[next.key].on !== false ? `⏰ ${s.alarmOn}` : `＋ ${s.noAlarm}`}
-          </button>
-        </section>
-
-        {where ? (
-          <p className="alm-loc-ok">📍 {s.locSaved}</p>
-        ) : (
-          <section className="alm-warn" role="alert">
-            <b>{s.warnTitle}</b>
-            <p>{s.warn}</p>
-            <button type="button" className="btn" onClick={locate}>📍 {s.useLoc}</button>
-          </section>
-        )}
-
-        <section className="alm-card alm-list">
-          <h2 className="alm-h">{s.prayersH}</h2>
-          {PRAYERS.map((k) => {
-            const a = byPrayer[k]
-            const on = !!a && a.on !== false
-            return (
-              <div key={k} className={`alm-prow p-${k}${on ? ' on' : ''}${next.key === k ? ' next' : ''}`}>
-                <button type="button" className="alm-prow-main" onClick={() => openPrayer(k)}>
-                  <span className="alm-dot" aria-hidden="true" />
-                  <span className="alm-prow-name"><b>{nm(k)}</b>{!isAr && <small lang="ar">{PRAYER_AR[k]}</small>}</span>
-                  <span className="alm-prow-time">
-                    <b className="latin">{at(a ? alarmTime(a, times) : times[k])}</b>
-                    <small>{on ? [a.offset ? offsetText(s, a.offset, num) : null, repeatText(a), a.task ? s[a.task] : null].filter(Boolean).join(' · ') : s.adhan(at(times[k]))}</small>
-                  </span>
-                </button>
-                <Switch on={on} label={nm(k)} onChange={(v) => togglePrayer(k, v)} />
-              </div>
-            )
-          })}
-        </section>
-
-        <section className="alm-card alm-list">
-          <h2 className="alm-h">{s.otherH}</h2>
-          {custom.map((a) => (
-            <div key={a.id} className={`alm-prow p-custom${a.on !== false ? ' on' : ''}`}>
-              <button type="button" className="alm-prow-main" onClick={() => openCustom(a)}>
+    <>
+      <section className="alm-card alm-list">
+        <h2 className="alm-h">{s.prayersH}</h2>
+        {PRAYERS.map((k) => {
+          const a = byPrayer[k]
+          const on = !!a && a.on !== false
+          return (
+            <div key={k} className={`alm-prow p-${k}${on ? ' on' : ''}${next.key === k ? ' next' : ''}`}>
+              <button type="button" className="alm-prow-main" onClick={() => openPrayer(k)}>
                 <span className="alm-dot" aria-hidden="true" />
-                <span className="alm-prow-name"><b className="latin">{at(a.time)}</b><small>{repeatText(a)}{a.task ? ` · ${s[a.task]}` : ''}</small></span>
+                <span className="alm-prow-name"><b>{nm(k)}</b>{!isAr && <small lang="ar">{PRAYER_AR[k]}</small>}</span>
+                <span className="alm-prow-time">
+                  <b className="latin">{at(a ? alarmTime(a, times) : times[k])}</b>
+                  <small>{on ? [a.offset ? offsetText(s, a.offset, num) : null, repeatText(a), a.task ? s[a.task] : null].filter(Boolean).join(' · ') : s.adhan(at(times[k]))}</small>
+                </span>
               </button>
-              <Switch on={a.on !== false} label={at(a.time)} onChange={(v) => toggleCustom(a, v)} />
+              <Switch on={on} label={nm(k)} onChange={(v) => togglePrayer(k, v)} />
             </div>
-          ))}
-          <button type="button" className="alm-add" onClick={() => openCustom(null)}>＋ {s.add}</button>
-        </section>
+          )
+        })}
+      </section>
 
-        {notify === 'default' && (
-          <section className="alm-hint"><p>{s.notifyAsk}</p><button type="button" className="btn ghost" onClick={askAlerts}>{s.notifyAllow}</button></section>
-        )}
-        {notify === 'denied' && <p className="alm-note">{s.notifyDenied}</p>}
-        <p className="alm-note">{s.openNote}</p>
-      </div>
+      <section className="alm-card alm-list">
+        <h2 className="alm-h">{s.otherH}</h2>
+        {custom.map((a) => (
+          <div key={a.id} className={`alm-prow p-custom${a.on !== false ? ' on' : ''}`}>
+            <button type="button" className="alm-prow-main" onClick={() => openCustom(a)}>
+              <span className="alm-dot" aria-hidden="true" />
+              <span className="alm-prow-name"><b className="latin">{at(a.time)}</b><small>{repeatText(a)}{a.task ? ` · ${s[a.task]}` : ''}</small></span>
+            </button>
+            <Switch on={a.on !== false} label={at(a.time)} onChange={(v) => toggleCustom(a, v)} />
+          </div>
+        ))}
+        <button type="button" className="alm-add" onClick={() => openCustom(null)}>＋ {s.add}</button>
+      </section>
 
       {edit && (
         <Editor draft={edit} s={s} lang={lang} num={num} times={times} dayNames={dayNames} at={at} loc={loc}
@@ -363,7 +320,7 @@ export default function AlarmScreen() {
           {toast.undo && <button type="button" onClick={() => { toast.undo(); setToast(null) }}>{s.undo}</button>}
         </div>
       )}
-    </div>
+    </>
   )
 }
 

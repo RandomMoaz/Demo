@@ -10,7 +10,8 @@ import { Scanner, Alarm, MapScreen, Salah } from './screens/Features'
 import { Mushaf, Tasbih } from './screens/Quran'
 import Journey from './screens/Journey'
 import Settings from './screens/Settings'
-import Events, { EventReminder } from './screens/Events'
+import { EventReminder } from './screens/Events'
+import Reminders from './screens/Reminders'
 import AlarmRinger from './components/AlarmRinger'
 import KidsApp from './kids/KidsApp'
 
@@ -44,7 +45,7 @@ export default function App() {
       case 'salah': return <Salah />
       case 'mushaf': return <Mushaf />
       case 'tasbih': return <Tasbih />
-      case 'events': return <Events />
+      case 'events': return <Reminders initialTab="days" />
       case 'journey': return <Journey />
       case 'more': return <Settings />
       default: return <Home />

@@ -5,7 +5,7 @@ import { parseScannedCode } from '../lib/scanCodes'
 import { decodeImage } from '../lib/barcodeDecode'
 import { scanFrame } from '../lib/frameScan'
 
-const MSG = {
+export const MSG = {
   en: {
     open: 'Open camera', close: 'Close camera', starting: 'Starting camera…',
     idle: 'Scan a product barcode or QR code with the camera, or choose a saved image of one.',
@@ -33,6 +33,62 @@ const MSG = {
     busy: 'الكاميرا مستخدمة في تطبيق تاني. اقفله وجرّب تاني.',
     insecure: 'الكاميرا بتحتاج صفحة آمنة (HTTPS). اكتب الرقم بالأسفل.',
     error: 'تعذّر تشغيل الكاميرا. اكتب الرقم بالأسفل.',
+  },
+  de: {
+    open: 'Kamera öffnen', close: 'Kamera schließen', starting: 'Kamera wird gestartet…',
+    idle: 'Scanne einen Produktbarcode oder QR-Code mit der Kamera oder wähle ein gespeichertes Bild davon.',
+    pickImage: 'Barcode-Bild auswählen', readingImage: 'Bild wird gelesen…',
+    imgFail: 'Aus diesem Bild konnte kein Barcode gelesen werden. Verwende ein schärferes Foto, auf dem der Barcode mehr vom Bild ausfüllt, oder tippe die Nummer ein.',
+    hint: 'Richte die Kamera auf den Barcode oder QR-Code und halte sie ruhig.',
+    qrLink: (h) => `Dieser QR-Code ist ein Link zu einer Website (${h}), kein Produktcode. Wir haben ihn nicht geöffnet. Scanne den Produktbarcode oder füge die Zutaten ein.`,
+    qrOther: 'Dieser QR-Code enthält keinen Produktcode. Scanne den Produktbarcode oder füge die Zutaten ein.',
+    denied: 'Die Kameraberechtigung wurde verweigert. Erlaube sie in den Browsereinstellungen oder tippe den Code unten ein.',
+    nocam: 'Auf diesem Gerät wurde keine Kamera gefunden. Tippe den Code unten ein.',
+    busy: 'Die Kamera wird von einer anderen App verwendet. Schließe sie und versuche es erneut.',
+    insecure: 'Die Kamera benötigt eine sichere Seite (HTTPS). Tippe den Code unten ein.',
+    error: 'Die Kamera konnte nicht gestartet werden. Tippe den Code unten ein.',
+  },
+  fr: {
+    open: 'Ouvrir la caméra', close: 'Fermer la caméra', starting: 'Démarrage de la caméra…',
+    idle: 'Scannez un code-barres produit ou un QR code avec la caméra, ou choisissez une image enregistrée.',
+    pickImage: 'Choisir une image de code-barres', readingImage: 'Lecture de l\'image…',
+    imgFail: 'Aucun code-barres n\'a pu être lu dans cette image. Utilisez une photo plus nette où le code-barres occupe une plus grande partie du cadre, ou saisissez le numéro.',
+    hint: 'Pointez la caméra vers le code-barres ou le QR code et restez immobile.',
+    qrLink: (h) => `Ce QR code est un lien vers un site web (${h}), pas un code produit. Nous ne l\'avons pas ouvert. Scannez le code-barres du produit, ou collez les ingrédients.`,
+    qrOther: 'Ce QR code ne contient pas de code produit. Scannez le code-barres du produit, ou collez les ingrédients.',
+    denied: 'L\'autorisation de la caméra a été refusée. Autorisez-la dans les réglages du navigateur, ou saisissez le code ci-dessous.',
+    nocam: 'Aucune caméra n\'a été trouvée sur cet appareil. Saisissez le code ci-dessous.',
+    busy: 'La caméra est utilisée par une autre application. Fermez-la et réessayez.',
+    insecure: 'La caméra nécessite une page sécurisée (HTTPS). Saisissez le code ci-dessous.',
+    error: 'Impossible de démarrer la caméra. Saisissez le code ci-dessous.',
+  },
+  es: {
+    open: 'Abrir la cámara', close: 'Cerrar la cámara', starting: 'Iniciando la cámara…',
+    idle: 'Escanea un código de barras de producto o un código QR con la cámara, o elige una imagen guardada de uno.',
+    pickImage: 'Elegir una imagen de código de barras', readingImage: 'Leyendo la imagen…',
+    imgFail: 'No se pudo leer ningún código de barras en esta imagen. Usa una foto más nítida donde el código de barras ocupe más parte del encuadre, o escribe el número.',
+    hint: 'Apunta la cámara al código de barras o código QR y mantenla firme.',
+    qrLink: (h) => `Este código QR es un enlace a un sitio web (${h}), no un código de producto. No lo abrimos. Escanea el código de barras del producto, o pega los ingredientes.`,
+    qrOther: 'Este código QR no contiene un código de producto. Escanea el código de barras del producto, o pega los ingredientes.',
+    denied: 'Se denegó el permiso de la cámara. Permítelo en los ajustes del navegador, o escribe el código abajo.',
+    nocam: 'No se encontró ninguna cámara en este dispositivo. Escribe el código abajo.',
+    busy: 'La cámara está siendo usada por otra aplicación. Ciérrala e inténtalo de nuevo.',
+    insecure: 'La cámara necesita una página segura (HTTPS). Escribe el código abajo.',
+    error: 'No se pudo iniciar la cámara. Escribe el código abajo.',
+  },
+  ja: {
+    open: 'カメラを開く', close: 'カメラを閉じる', starting: 'カメラを起動しています…',
+    idle: 'カメラで商品バーコードまたはQRコードをスキャンするか、保存した画像を選んでください。',
+    pickImage: 'バーコード画像を選ぶ', readingImage: '画像を読み取っています…',
+    imgFail: 'この画像からバーコードを読み取れませんでした。バーコードが画面のより大きな部分を占める、鮮明な写真を使うか、番号を入力してください。',
+    hint: 'バーコードまたはQRコードにカメラを向けて、動かさないでください。',
+    qrLink: (h) => `このQRコードはウェブサイトへのリンク（${h}）で、商品コードではありません。開いていません。商品バーコードをスキャンするか、原材料を貼り付けてください。`,
+    qrOther: 'このQRコードには商品コードが含まれていません。商品バーコードをスキャンするか、原材料を貼り付けてください。',
+    denied: 'カメラの許可が拒否されました。ブラウザの設定で許可するか、下にコードを入力してください。',
+    nocam: 'このデバイスにはカメラが見つかりませんでした。下にコードを入力してください。',
+    busy: 'カメラは別のアプリで使用中です。そのアプリを閉じてもう一度お試しください。',
+    insecure: 'カメラには安全な（HTTPS）ページが必要です。下にコードを入力してください。',
+    error: 'カメラを起動できませんでした。下にコードを入力してください。',
   },
 }
 

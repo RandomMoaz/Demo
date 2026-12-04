@@ -1,45 +1,48 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Tracker, score } from '../lib/recite'
+import { Tracker, score, groupMistakes } from '../lib/recite'
 import { createListener, speechSupported } from '../lib/speech'
-import { activeAt, ayahSpan, wordSpan } from '../lib/recitation'
-import { loadReciters, loadRecitation } from '../lib/reciters'
+import usePlayer from './usePlayer'
+import './mushafListen.css'
+import { TajweedWord, tajweedText } from './Tajweed'
+import { tajweedAyah } from '../lib/tajweed'
+import { loadReciters, loadRecitation, reciterName } from '../lib/reciters'
 import { loadHistory, saveHistory, addSession, clearPracticed, streak, weakWords, bestScore, today as todayStats } from '../lib/reciteHistory'
 
 const T = {
   en: { toggle: 'Recite', consentTitle: 'Recite and get checked', consent: 'Your browser turns your voice into text. In Chrome and Edge this sends the audio to Google’s or Microsoft’s speech service. The app keeps only your results, on this device.', agree: 'I understand — start', unsupported: 'This browser cannot listen. Please use Chrome, Edge or Safari.',
     start: 'Start reciting', stop: 'Stop', listening: 'Listening… recite from where the highlight is', paused: 'Tap the microphone and recite', hide: 'Hide the text', again: 'Recite again', from: 'Start from this ayah',
     heard: 'Heard', progress: (d, n) => `${d} of ${n} words`, mistakes: (n) => `${n} mistake${n === 1 ? '' : 's'}`, summary: 'Your recitation', accuracy: 'accuracy', perfect: 'MashaAllah — no mistakes!',
-    wrong: 'said instead', skip: 'skipped', last: (s) => `Last time: ${s}%`, tapAyah: 'Tap an ayah number to start there. Tap a hidden word to peek.',
+    wrong: 'said instead', skip: 'skipped', skipAyah: (a, b) => (a === b ? `Whole ayah ${a} left out` : `Ayat ${a}–${b} left out`),  last: (s) => `Last time: ${s}%`, tapAyah: 'Tap an ayah number to start there. Tap a hidden word to peek.',
     err: { denied: 'Microphone access was refused. Allow it in the browser settings.', nomic: 'No microphone was found.', network: 'The speech service could not be reached. Check your connection.', error: 'Listening stopped. Tap the microphone to try again.', unsupported: 'This browser cannot listen. Please use Chrome, Edge or Safari.' },
     note: 'Checks the words, not tajweed.' },
   ar: { toggle: 'تسميع', consentTitle: 'سمِّع واحصل على التصحيح', consent: 'يحوّل متصفحك صوتك إلى نص. في Chrome وEdge يُرسَل الصوت إلى خدمة الكلام لدى Google أو Microsoft. لا يحفظ التطبيق إلا نتائجك، على هذا الجهاز.', agree: 'فهمت — ابدأ', unsupported: 'هذا المتصفح لا يستطيع الاستماع. استخدم Chrome أو Edge أو Safari.',
     start: 'ابدأ التسميع', stop: 'إيقاف', listening: 'أستمع… اقرأ من الكلمة المظلَّلة', paused: 'اضغط الميكروفون واقرأ', hide: 'إخفاء النص', again: 'سمِّع مجددًا', from: 'ابدأ من هذه الآية',
     heard: 'سُمِع', progress: (d, n) => `${d} من ${n} كلمة`, mistakes: (n) => `${n} أخطاء`, summary: 'تسميعك', accuracy: 'دقة', perfect: 'ما شاء الله — بلا أخطاء!',
-    wrong: 'قيل بدلًا منها', skip: 'سقطت', last: (s) => `المرة السابقة: ${s}٪`, tapAyah: 'اضغط رقم آية لتبدأ منها، واضغط كلمة مخفية لتلمحها.',
+    wrong: 'قيل بدلًا منها', skip: 'سقطت', skipAyah: (a, b) => (a === b ? `سقطت الآية ${a} كاملة` : `سقطت الآيات ${a}–${b}`),  last: (s) => `المرة السابقة: ${s}٪`, tapAyah: 'اضغط رقم آية لتبدأ منها، واضغط كلمة مخفية لتلمحها.',
     err: { denied: 'رُفض الوصول إلى الميكروفون. اسمح به من إعدادات المتصفح.', nomic: 'لم يُعثر على ميكروفون.', network: 'تعذّر الوصول إلى خدمة الكلام. تحقّق من اتصالك.', error: 'توقف الاستماع. اضغط الميكروفون للمحاولة مجددًا.', unsupported: 'هذا المتصفح لا يستطيع الاستماع. استخدم Chrome أو Edge أو Safari.' },
     note: 'يراجع الكلمات، لا أحكام التجويد.' },
   de: { toggle: 'Rezitieren', consentTitle: 'Rezitieren und prüfen lassen', consent: 'Dein Browser wandelt deine Stimme in Text um. In Chrome und Edge wird der Ton dafür an den Sprachdienst von Google oder Microsoft gesendet. Die App speichert nur deine Ergebnisse, auf diesem Gerät.', agree: 'Verstanden — starten', unsupported: 'Dieser Browser kann nicht zuhören. Bitte Chrome, Edge oder Safari verwenden.',
     start: 'Rezitieren starten', stop: 'Stopp', listening: 'Ich höre zu… rezitiere ab der Markierung', paused: 'Tippe aufs Mikrofon und rezitiere', hide: 'Text verbergen', again: 'Nochmal rezitieren', from: 'Ab diesem Vers',
     heard: 'Gehört', progress: (d, n) => `${d} von ${n} Wörtern`, mistakes: (n) => `${n} Fehler`, summary: 'Deine Rezitation', accuracy: 'Genauigkeit', perfect: 'MashaAllah — keine Fehler!',
-    wrong: 'stattdessen gesagt', skip: 'ausgelassen', last: (s) => `Letztes Mal: ${s} %`, tapAyah: 'Tippe auf eine Versnummer, um dort zu beginnen. Tippe auf ein verborgenes Wort, um es kurz zu sehen.',
+    wrong: 'stattdessen gesagt', skip: 'ausgelassen', skipAyah: (a, b) => (a === b ? `Vers ${a} ganz ausgelassen` : `Verse ${a}–${b} ausgelassen`),  last: (s) => `Letztes Mal: ${s} %`, tapAyah: 'Tippe auf eine Versnummer, um dort zu beginnen. Tippe auf ein verborgenes Wort, um es kurz zu sehen.',
     err: { denied: 'Mikrofonzugriff abgelehnt. Erlaube ihn in den Browsereinstellungen.', nomic: 'Kein Mikrofon gefunden.', network: 'Der Sprachdienst ist nicht erreichbar. Prüfe deine Verbindung.', error: 'Zuhören beendet. Tippe aufs Mikrofon, um es erneut zu versuchen.', unsupported: 'Dieser Browser kann nicht zuhören. Bitte Chrome, Edge oder Safari verwenden.' },
     note: 'Prüft die Wörter, nicht das Tadschwid.' },
   fr: { toggle: 'Réciter', consentTitle: 'Réciter et être corrigé', consent: 'Votre navigateur transforme votre voix en texte. Dans Chrome et Edge, l’audio est envoyé au service vocal de Google ou de Microsoft. L’app ne garde que vos résultats, sur cet appareil.', agree: 'J’ai compris — commencer', unsupported: 'Ce navigateur ne peut pas écouter. Utilisez Chrome, Edge ou Safari.',
     start: 'Commencer la récitation', stop: 'Arrêter', listening: 'J’écoute… récitez à partir du mot surligné', paused: 'Touchez le micro et récitez', hide: 'Masquer le texte', again: 'Réciter encore', from: 'Commencer à ce verset',
     heard: 'Entendu', progress: (d, n) => `${d} mots sur ${n}`, mistakes: (n) => `${n} erreur${n === 1 ? '' : 's'}`, summary: 'Votre récitation', accuracy: 'précision', perfect: 'MashaAllah — aucune erreur !',
-    wrong: 'dit à la place', skip: 'oublié', last: (s) => `La dernière fois : ${s} %`, tapAyah: 'Touchez un numéro de verset pour commencer là. Touchez un mot masqué pour le voir.',
+    wrong: 'dit à la place', skip: 'oublié', skipAyah: (a, b) => (a === b ? `Verset ${a} oublié en entier` : `Versets ${a}–${b} oubliés`),  last: (s) => `La dernière fois : ${s} %`, tapAyah: 'Touchez un numéro de verset pour commencer là. Touchez un mot masqué pour le voir.',
     err: { denied: 'L’accès au micro a été refusé. Autorisez-le dans les réglages du navigateur.', nomic: 'Aucun micro trouvé.', network: 'Le service vocal est injoignable. Vérifiez votre connexion.', error: 'L’écoute s’est arrêtée. Touchez le micro pour réessayer.', unsupported: 'Ce navigateur ne peut pas écouter. Utilisez Chrome, Edge ou Safari.' },
     note: 'Vérifie les mots, pas le tajwid.' },
   es: { toggle: 'Recitar', consentTitle: 'Recita y recibe correcciones', consent: 'Tu navegador convierte tu voz en texto. En Chrome y Edge el audio se envía al servicio de voz de Google o Microsoft. La app solo guarda tus resultados, en este dispositivo.', agree: 'Entendido — empezar', unsupported: 'Este navegador no puede escuchar. Usa Chrome, Edge o Safari.',
     start: 'Empezar a recitar', stop: 'Detener', listening: 'Escuchando… recita desde la palabra resaltada', paused: 'Toca el micrófono y recita', hide: 'Ocultar el texto', again: 'Recitar otra vez', from: 'Empezar en esta aleya',
     heard: 'Oído', progress: (d, n) => `${d} de ${n} palabras`, mistakes: (n) => `${n} error${n === 1 ? '' : 'es'}`, summary: 'Tu recitación', accuracy: 'precisión', perfect: '¡MashaAllah — sin errores!',
-    wrong: 'dicho en su lugar', skip: 'omitida', last: (s) => `La última vez: ${s} %`, tapAyah: 'Toca un número de aleya para empezar ahí. Toca una palabra oculta para verla.',
+    wrong: 'dicho en su lugar', skip: 'omitida', skipAyah: (a, b) => (a === b ? `Aleya ${a} omitida entera` : `Aleyas ${a}–${b} omitidas`),  last: (s) => `La última vez: ${s} %`, tapAyah: 'Toca un número de aleya para empezar ahí. Toca una palabra oculta para verla.',
     err: { denied: 'Se negó el acceso al micrófono. Permítelo en los ajustes del navegador.', nomic: 'No se encontró micrófono.', network: 'No se pudo conectar con el servicio de voz. Revisa tu conexión.', error: 'Se detuvo la escucha. Toca el micrófono para intentarlo de nuevo.', unsupported: 'Este navegador no puede escuchar. Usa Chrome, Edge o Safari.' },
     note: 'Revisa las palabras, no el tajwid.' },
   ja: { toggle: '暗唱', consentTitle: '暗唱してチェック', consent: 'ブラウザが声を文字に変換します。ChromeとEdgeでは音声がGoogleまたはMicrosoftの音声サービスに送られます。アプリが保存するのは結果だけで、この端末の中だけです。', agree: 'わかりました — はじめる', unsupported: 'このブラウザは音声を聞き取れません。Chrome・Edge・Safariを使ってください。',
     start: '暗唱をはじめる', stop: '停止', listening: '聞いています… ハイライトの単語から読んでください', paused: 'マイクをタップして読んでください', hide: '本文を隠す', again: 'もう一度', from: 'この節からはじめる',
     heard: '聞こえた語', progress: (d, n) => `${n}語中${d}語`, mistakes: (n) => `まちがい${n}か所`, summary: 'あなたの暗唱', accuracy: '正確さ', perfect: 'マーシャーアッラー — まちがいなし！',
-    wrong: '代わりに読んだ語', skip: '抜けた語', last: (s) => `前回: ${s}%`, tapAyah: '節番号をタップするとそこから始めます。隠れた単語はタップでのぞけます。',
+    wrong: '代わりに読んだ語', skip: '抜けた語', skipAyah: (a, b) => (a === b ? `第${a}節がまるごと抜けました` : `第${a}〜${b}節が抜けました`),  last: (s) => `前回: ${s}%`, tapAyah: '節番号をタップするとそこから始めます。隠れた単語はタップでのぞけます。',
     err: { denied: 'マイクへのアクセスが拒否されました。ブラウザの設定で許可してください。', nomic: 'マイクが見つかりません。', network: '音声サービスに接続できません。接続を確認してください。', error: '聞き取りが止まりました。マイクをタップしてもう一度。', unsupported: 'このブラウザは音声を聞き取れません。Chrome・Edge・Safariを使ってください。' },
     note: '単語をチェックします（タジュウィードは対象外）。' },
 }
@@ -49,22 +52,22 @@ export const reciteText = (lang) => T[lang] || T.en
 const MORE = {
   en: { recite: 'Recite', listen: 'Listen', memorize: 'Memorise', show: 'Show text', hideAll: 'Hide', first: 'First letters', play: 'Play', pause: 'Pause',
     speed: 'Speed', repeat: (n) => (n === 1 ? 'No repeat' : `Repeat ×${n}`), reciter: 'Reciter', hear: 'Hear it', tapListen: 'Tap a word to play from there.',
-    streak: (n) => `${n}-day streak`, todayAyat: (n) => `${n} ayat today`, weak: 'Words you often miss here', times: (n) => `${n}×`, best: (s) => `Best: ${s}%`, noReciter: 'Add a reciter to listen along (see scripts/qul).' },
+    streak: (n) => `${n}-day streak`, todayAyat: (n) => `${n} ayat today`, weak: 'Words you often miss here', times: (n) => `${n}×`, best: (s) => `Best: ${s}%`, noReciter: 'Add a reciter to listen along (see scripts/qul).', loading: 'Loading the recitation…', loadErr: 'Couldn’t load the recitation. Check your connection.', retry: 'Try again' },
   ar: { recite: 'تسميع', listen: 'استماع', memorize: 'حفظ', show: 'إظهار النص', hideAll: 'إخفاء', first: 'أوائل الكلمات', play: 'تشغيل', pause: 'إيقاف مؤقت',
     speed: 'السرعة', repeat: (n) => (n === 1 ? 'بلا تكرار' : `تكرار ×${n}`), reciter: 'القارئ', hear: 'استمع إليها', tapListen: 'اضغط كلمة ليبدأ التشغيل منها.',
-    streak: (n) => `${n} أيام متتالية`, todayAyat: (n) => `${n} آيات اليوم`, weak: 'كلمات تخطئ فيها كثيرًا هنا', times: (n) => `${n} مرات`, best: (s) => `الأفضل: ${s}٪`, noReciter: 'أضف قارئًا للاستماع (انظر scripts/qul).' },
+    streak: (n) => `${n} أيام متتالية`, todayAyat: (n) => `${n} آيات اليوم`, weak: 'كلمات تخطئ فيها كثيرًا هنا', times: (n) => `${n} مرات`, best: (s) => `الأفضل: ${s}٪`, noReciter: 'أضف قارئًا للاستماع (انظر scripts/qul).', loading: 'جارٍ تحميل التلاوة…', loadErr: 'تعذّر تحميل التلاوة. تحقّق من اتصالك.', retry: 'أعد المحاولة' },
   de: { recite: 'Rezitieren', listen: 'Anhören', memorize: 'Auswendig lernen', show: 'Text zeigen', hideAll: 'Verbergen', first: 'Anfangsbuchstaben', play: 'Abspielen', pause: 'Pause',
     speed: 'Tempo', repeat: (n) => (n === 1 ? 'Keine Wiederholung' : `Wiederholen ×${n}`), reciter: 'Rezitator', hear: 'Anhören', tapListen: 'Tippe auf ein Wort, um dort zu starten.',
-    streak: (n) => `${n} Tage in Folge`, todayAyat: (n) => `${n} Verse heute`, weak: 'Wörter, die du hier oft verfehlst', times: (n) => `${n}×`, best: (s) => `Bestwert: ${s} %`, noReciter: 'Füge einen Rezitator hinzu (siehe scripts/qul).' },
+    streak: (n) => `${n} Tage in Folge`, todayAyat: (n) => `${n} Verse heute`, weak: 'Wörter, die du hier oft verfehlst', times: (n) => `${n}×`, best: (s) => `Bestwert: ${s} %`, noReciter: 'Füge einen Rezitator hinzu (siehe scripts/qul).', loading: 'Rezitation wird geladen…', loadErr: 'Die Rezitation konnte nicht geladen werden. Prüfe deine Verbindung.', retry: 'Erneut versuchen' },
   fr: { recite: 'Réciter', listen: 'Écouter', memorize: 'Mémoriser', show: 'Afficher le texte', hideAll: 'Masquer', first: 'Premières lettres', play: 'Lire', pause: 'Pause',
     speed: 'Vitesse', repeat: (n) => (n === 1 ? 'Sans répétition' : `Répéter ×${n}`), reciter: 'Récitateur', hear: 'L’écouter', tapListen: 'Touchez un mot pour lire à partir de là.',
-    streak: (n) => `${n} jours d’affilée`, todayAyat: (n) => `${n} versets aujourd’hui`, weak: 'Mots que vous manquez souvent ici', times: (n) => `${n}×`, best: (s) => `Meilleur : ${s} %`, noReciter: 'Ajoutez un récitateur pour écouter (voir scripts/qul).' },
+    streak: (n) => `${n} jours d’affilée`, todayAyat: (n) => `${n} versets aujourd’hui`, weak: 'Mots que vous manquez souvent ici', times: (n) => `${n}×`, best: (s) => `Meilleur : ${s} %`, noReciter: 'Ajoutez un récitateur pour écouter (voir scripts/qul).', loading: 'Chargement de la récitation…', loadErr: 'Impossible de charger la récitation. Vérifiez votre connexion.', retry: 'Réessayer' },
   es: { recite: 'Recitar', listen: 'Escuchar', memorize: 'Memorizar', show: 'Mostrar texto', hideAll: 'Ocultar', first: 'Primeras letras', play: 'Reproducir', pause: 'Pausa',
     speed: 'Velocidad', repeat: (n) => (n === 1 ? 'Sin repetir' : `Repetir ×${n}`), reciter: 'Recitador', hear: 'Escucharla', tapListen: 'Toca una palabra para reproducir desde ahí.',
-    streak: (n) => `${n} días seguidos`, todayAyat: (n) => `${n} aleyas hoy`, weak: 'Palabras que sueles fallar aquí', times: (n) => `${n}×`, best: (s) => `Mejor: ${s} %`, noReciter: 'Añade un recitador para escuchar (ver scripts/qul).' },
+    streak: (n) => `${n} días seguidos`, todayAyat: (n) => `${n} aleyas hoy`, weak: 'Palabras que sueles fallar aquí', times: (n) => `${n}×`, best: (s) => `Mejor: ${s} %`, noReciter: 'Añade un recitador para escuchar (ver scripts/qul).', loading: 'Cargando la recitación…', loadErr: 'No se pudo cargar la recitación. Revisa tu conexión.', retry: 'Reintentar' },
   ja: { recite: '暗唱', listen: '聴く', memorize: '暗記', show: '本文を表示', hideAll: '隠す', first: '頭文字だけ', play: '再生', pause: '一時停止',
     speed: '速度', repeat: (n) => (n === 1 ? 'くり返しなし' : `${n}回くり返す`), reciter: '朗誦者', hear: '聴く', tapListen: '単語をタップするとそこから再生します。',
-    streak: (n) => `${n}日連続`, todayAyat: (n) => `今日${n}節`, weak: 'ここでよく間違える単語', times: (n) => `${n}回`, best: (s) => `最高: ${s}%`, noReciter: '朗誦者を追加すると聴けます（scripts/qul 参照）。' },
+    streak: (n) => `${n}日連続`, todayAyat: (n) => `今日${n}節`, weak: 'ここでよく間違える単語', times: (n) => `${n}回`, best: (s) => `最高: ${s}%`, noReciter: '朗誦者を追加すると聴けます（scripts/qul 参照）。', loading: '朗誦を読み込み中…', loadErr: '朗誦を読み込めませんでした。接続を確認してください。', retry: 'もう一度' },
 }
 const S = (lang) => ({ ...(T[lang] || T.en), ...(MORE[lang] || MORE.en) })
 
@@ -86,95 +89,11 @@ function firstLetter(word) {
   return `${word[0]}ـ`
 }
 
-/**
- * Plays a QUL reciter with word timings: follows the active word, repeats an ayah, plays one word on its own.
- * file is an app recitation file (src/lib/recitation.js).
- */
-function usePlayer(file, lastAyah, onPos) {
-  const audio = useRef(null)
-  const st = useRef({ ayah: 1, left: 1, repeat: 1, stopAt: null, raf: 0 })
-  const [playing, setPlaying] = useState(false)
-  const [speed, setSpeedState] = useState(1)
-  const posRef = useRef(onPos); posRef.current = onPos
-  // the audio element's handlers outlive renders: read the current reciter and speed through refs
-  const fileRef = useRef(file); fileRef.current = file
-  const speedRef = useRef(speed); speedRef.current = speed
-
-  function el() {
-    if (!audio.current) {
-      const a = new Audio()
-      a.preload = 'auto'
-      a.addEventListener('ended', () => ended())
-      a.addEventListener('pause', () => setPlaying(false))
-      a.addEventListener('play', () => setPlaying(true))
-      audio.current = a
-    }
-    return audio.current
-  }
-  function tick() {
-    const a = audio.current, s = st.current
-    if (!a || a.paused) return
-    const ms = a.currentTime * 1000
-    if (s.stopAt != null && ms >= s.stopAt) { a.pause(); s.stopAt = null; return }
-    if (fileRef.current.kind === 'surah') {
-      const span = ayahSpan(fileRef.current, s.ayah)
-      if (span && ms >= span[1]) {
-        if (s.left > 1) { s.left--; a.currentTime = span[0] / 1000 } // repeat this ayah
-        else { s.left = s.repeat; s.ayah = Math.min(s.ayah + 1, lastAyah) }
-      }
-    }
-    const at = activeAt(fileRef.current, ms, fileRef.current.kind === 'ayah' ? s.ayah : null)
-    posRef.current(at)
-    s.raf = requestAnimationFrame(tick)
-  }
-  function ended() {
-    const s = st.current
-    if (fileRef.current.kind === 'ayah' && s.stopAt == null) {
-      if (s.left > 1) { s.left--; start(s.ayah, 0); return }
-      if (s.ayah < lastAyah && fileRef.current.ayahs[s.ayah + 1]) { s.left = s.repeat; start(s.ayah + 1, 0); return }
-    }
-    setPlaying(false); posRef.current({ ayah: null, word: 0 })
-  }
-  function start(ayah, fromMs, stopAt = null) {
-    const a = el(), s = st.current
-    s.ayah = ayah; s.stopAt = stopAt
-    const src = fileRef.current.kind === 'surah' ? fileRef.current.audio : fileRef.current.ayahs[ayah]?.audio
-    if (!src) return
-    const go = () => {
-      a.currentTime = (fileRef.current.kind === 'surah' && fromMs == null ? ayahSpan(fileRef.current, ayah)[0] : fromMs || 0) / 1000
-      a.playbackRate = speedRef.current
-      a.play().then(() => { cancelAnimationFrame(s.raf); s.raf = requestAnimationFrame(tick) }, () => setPlaying(false))
-    }
-    if (!a.src.endsWith(src)) { a.src = src; a.addEventListener('loadedmetadata', go, { once: true }); a.load() } else go()
-  }
-  const api = {
-    playing, speed,
-    /** Play from an ayah (and word), carrying on to the end of the surah. */
-    playFrom(ayah, word = 0) {
-      const s = st.current
-      s.left = s.repeat
-      const ws = word ? wordSpan(fileRef.current, ayah, word) : null
-      start(ayah, ws ? ws[0] : (fileRef.current.kind === 'surah' ? null : 0))
-    },
-    /** Just one word: how it should sound. */
-    playWord(ayah, word) {
-      const ws = wordSpan(fileRef.current, ayah, word)
-      if (ws) start(ayah, ws[0], ws[1])
-    },
-    pause() { audio.current?.pause() },
-    resume() { if (audio.current?.src) { audio.current.play(); cancelAnimationFrame(st.current.raf); st.current.raf = requestAnimationFrame(tick) } },
-    setRepeat(n) { st.current.repeat = n; st.current.left = n },
-    setSpeed(v) { setSpeedState(v); if (audio.current) audio.current.playbackRate = v },
-    stop() { const a = audio.current; if (a) { a.pause(); a.removeAttribute('src') } cancelAnimationFrame(st.current.raf); posRef.current({ ayah: null, word: 0 }) },
-  }
-  useEffect(() => () => { audio.current?.pause(); cancelAnimationFrame(st.current.raf) }, [])
-  return api
-}
-
 /** Recite a surah aloud and see each word checked (words, not tajweed); or listen to a reciter word by word. */
-export default function Recite({ surah, ayat, lang, fontSize = 27 }) {
+export default function Recite({ surah, ayat, lang, fontSize = 27, tajweed = false }) {
   const t = S(lang)
   const words = useMemo(() => ayat.flatMap((a) => a.ar.trim().split(/\s+/).map((ar, i) => ({ ar, a: a.n, i }))), [ayat])
+  const tj = useMemo(() => (tajweed ? Object.fromEntries(ayat.map((a) => [a.n, tajweedAyah(a.ar)])) : null), [ayat, tajweed])
   const tracker = useMemo(() => new Tracker(words, { basmalaIsText: surah === 1 }), [words, surah])
   const [mode, setMode] = useState('recite') // recite | listen
   const [view, setView] = useState(() => tracker.view())
@@ -188,6 +107,8 @@ export default function Recite({ surah, ayat, lang, fontSize = 27 }) {
   const [reciters, setReciters] = useState([])
   const [reciter, setReciter] = useState(null)
   const [file, setFile] = useState(null)
+  const [fileErr, setFileErr] = useState(false) // the recitation could not be loaded (offline)
+  const [reload, setReload] = useState(0)
   const [pos, setPos] = useState({ ayah: null, word: 0 }) // the reciter's word while listening
   const [repeat, setRepeatState] = useState(1)
   const listener = useRef(null)
@@ -198,7 +119,12 @@ export default function Recite({ surah, ayat, lang, fontSize = 27 }) {
 
   // reciters installed in this app (none: no Listen tab, the check still works)
   useEffect(() => { loadReciters().then((list) => { const ok = list.filter((r) => r.surahs.includes(surah)); setReciters(ok); setReciter((r) => r || ok[0]?.slug || null) }) }, [surah])
-  useEffect(() => { setFile(null); if (reciter) loadRecitation(reciter, surah).then(setFile) }, [reciter, surah])
+  useEffect(() => {
+    let alive = true
+    setFile(null); setFileErr(false)
+    if (reciter) loadRecitation(reciter, surah).then((f) => { if (alive) { setFile(f); setFileErr(!f) } })
+    return () => { alive = false }
+  }, [reciter, surah, reload])
 
   useEffect(() => {
     const l = createListener({
@@ -297,8 +223,9 @@ export default function Recite({ surah, ayat, lang, fontSize = 27 }) {
         <p className="rc-stats">{days > 0 && <span>🔥 {t.streak(days)}</span>}<span>{t.todayAyat(todayStats(history).ayat)}</span>{best > 0 && <span>{t.best(best)}</span>}</p>
       )}
       {mode === 'recite' && <p className="rc-tip">{t.tapAyah}</p>}
+      {tajweed && <p className="rc-tip">{tajweedText(lang).note}</p>}
 
-      <div ref={textRef} className="rc-text" dir="rtl" style={{ fontSize }}>
+      <div ref={textRef} className={`rc-text${tajweed ? ' rc-tj' : ''}`} dir="rtl" style={{ fontSize }}>
         {ayat.map((a) => (
           <span key={a.n} className={mode === 'listen' && pos.ayah === a.n ? 'rc-ayah-on' : undefined}>
             {words.map((w, k) => {
@@ -314,7 +241,7 @@ export default function Recite({ surah, ayat, lang, fontSize = 27 }) {
                     if (hidden) { setPeek(peek === k ? null : k); return }
                     if ((s === 'wrong' || s === 'skip') && file) hear(k)
                   }}>
-                  {hidden && hideMode === 'first' ? firstLetter(w.ar) : w.ar}
+                  {hidden && hideMode === 'first' ? firstLetter(w.ar) : tj && !hidden ? <TajweedWord segs={tj[w.a][w.i]} /> : w.ar}
                   {s === 'wrong' && <small className="rc-said">{view.heard[k]}</small>}
                 </span>
               )
@@ -331,13 +258,13 @@ export default function Recite({ surah, ayat, lang, fontSize = 27 }) {
           {last && <p className="rc-last">{t.last(last.score)}</p>}
           {!view.mistakes.length ? <p>{view.finished ? t.perfect : ''}</p> : (
             <ul className="rc-mistakes">
-              {view.mistakes.map((m) => (
-                <li key={m.k}>
-                  <span className="latin">{surah}:{m.a}</span>
+              {groupMistakes(view.mistakes, words).map((m) => (
+                <li key={m.k} className={`rc-m-${m.type}`}>
+                  <span className="latin">{surah}:{m.ayat && m.ayat[0] !== m.ayat[1] ? `${m.ayat[0]}–${m.ayat[1]}` : m.a}</span>
                   <b lang="ar">{m.expected}</b>
-                  <small>{m.type === 'wrong' ? <>{t.wrong}: <bdi lang="ar">{m.heard}</bdi></> : t.skip}</small>
+                  <small>{m.type === 'wrong' ? <>{t.wrong}: <bdi lang="ar">{m.heard}</bdi></> : m.ayat ? t.skipAyah(m.ayat[0], m.ayat[1]) : t.skip}</small>
                   <span className="rc-mbtns">
-                    {file && <button type="button" onClick={() => hear(m.k)}>🔊 {t.hear}</button>}
+                    {file && <button type="button" onClick={() => (m.ayat ? player.playAyah(m.ayat[0]) : hear(m.k))}>🔊 {t.hear}</button>}
                     <button type="button" onClick={() => fromAyah(m.a)}>{t.from}</button>
                   </span>
                 </li>
@@ -376,7 +303,7 @@ export default function Recite({ surah, ayat, lang, fontSize = 27 }) {
           {reciters.length > 1 && (
             <label className="rc-reciter">{t.reciter}
               <select value={reciter || ''} onChange={(e) => { player.stop(); setReciter(e.target.value) }}>
-                {reciters.map((r) => <option key={r.slug} value={r.slug}>{r.name}</option>)}
+                {reciters.map((r) => <option key={r.slug} value={r.slug}>{reciterName(r, lang)}</option>)}
               </select>
             </label>
           )}
@@ -390,7 +317,10 @@ export default function Recite({ surah, ayat, lang, fontSize = 27 }) {
             </button>
             <button type="button" className="rc-chip latin" onClick={() => player.setSpeed(SPEEDS[(SPEEDS.indexOf(player.speed) + 1) % SPEEDS.length])} aria-label={t.speed}>⏱ {player.speed}×</button>
           </div>
-          <p className="rc-note">{reciters.find((r) => r.slug === reciter)?.name} · QUL — qul.tarteel.ai</p>
+          {(fileErr || player.failed) ? (
+            <p className="rc-status err" role="alert">{t.loadErr} <button type="button" className="rc-retry" onClick={() => { player.stop(); setReload((n) => n + 1) }}>{t.retry}</button></p>
+          ) : (!file || player.buffering) ? <p className="rc-status" role="status">{t.loading}</p> : null}
+          <p className="rc-note">{reciterName(reciters.find((r) => r.slug === reciter), lang)} · {reciters.find((r) => r.slug === reciter)?.source || 'QUL — qul.tarteel.ai'}</p>
         </div>
       )}
     </div>

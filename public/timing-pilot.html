@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preliminary Timing Pilot — OSWA (temporary)</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 44rem; padding: 0 1rem; line-height: 1.5; color: #111; }
+  h1 { font-size: 1.3rem; }
+  .banner { border: 2px solid #b45309; background: #fffbeb; padding: 0.75rem 1rem; font-weight: 600; }
+  section { border: 1px solid #ccc; border-radius: 8px; padding: 1rem; margin-top: 1.5rem; }
+  button { font-size: 1rem; padding: 0.4rem 1rem; margin-right: 0.5rem; }
+  button:disabled { opacity: 0.5; }
+  table { border-collapse: collapse; margin-top: 0.75rem; }
+  th, td { border: 1px solid #ddd; padding: 0.3rem 0.7rem; text-align: left; font-variant-numeric: tabular-nums; }
+  pre { background: #f6f6f6; padding: 0.75rem; overflow-x: auto; font-size: 0.8rem; }
+  .note { color: #444; font-size: 0.9rem; }
+  canvas { width: 48px; height: 48px; border: 1px solid #ddd; vertical-align: middle; }
+</style>
+</head>
+<body>
+<h1>OSWA — Preliminary Callback-Timing Pilot (temporary, manual)</h1>
+<p class="banner">Preliminary timing pilot — not Q1; does not determine G.</p>
+
+<p>This tool measures callback timing on this device for two callback paths, in two
+separate 20-second sessions: <strong>requestVideoFrameCallback (rVFC)</strong> and
+<strong>requestAnimationFrame (rAF)</strong>. Run it in a foreground browser tab.
+It records numeric timing values only — no imagery, video, audio, pose landmarks,
+or personal data — and stores or transmits nothing. Results exist only on this page
+until you close or reload it.</p>
+
+<p class="note"><strong>Timing basis (documented, consistent):</strong> all interval
+calculations use <em>callback receipt timestamps</em> — <code>performance.now()</code>
+read inside each callback. For rVFC, the callback's metadata timestamps
+(e.g. <code>presentationTime</code>) are <strong>not</strong> used in interval
+calculations and are never mixed with <code>performance.now()</code> values.
+<code>perfRunStart</code> is the <code>performance.now()</code> reading taken
+immediately before registering that path's first callback.</p>
+
+<p class="note"><strong>rVFC source:</strong> the rVFC session runs on a video element
+fed by a synthetic canvas stream (the small square below) — no camera is requested
+or used. The video element is only a frame source so rVFC can fire.</p>
+
+<section id="rvfc-section">
+  <h2>requestVideoFrameCallback (rVFC) — 20 seconds</h2>
+  <canvas id="pilot-canvas" width="96" height="96"></canvas>
+  <span class="note">synthetic canvas source (not a camera)</span>
+  <p>
+    <button id="rvfc-start" type="button">Start rVFC session</button>
+    <button id="rvfc-cancel" type="button" disabled>Cancel</button>
+  </p>
+  <p>Status: <strong id="rvfc-status">idle</strong></p>
+  <div id="rvfc-results"></div>
+</section>
+
+<section id="raf-section">
+  <h2>requestAnimationFrame (rAF) — 20 seconds</h2>
+  <p>
+    <button id="raf-start" type="button">Start rAF session</button>
+    <button id="raf-cancel" type="button" disabled>Cancel</button>
+  </p>
+  <p>Status: <strong id="raf-status">idle</strong></p>
+  <div id="raf-results"></div>
+</section>
+
+<script>
+'use strict';
+
+var SESSION_DURATION_MS = 20000;
+
+function summarizeIntervals(intervals) {
+  if (!intervals.length) return null;
+  var sorted = intervals.slice().sort(function (a, b) { return a - b; });
+  var sum = 0;
+  for (var i = 0; i < intervals.length; i++) sum += intervals[i];
+  var mid = Math.floor(sorted.length / 2);
+  var median = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  var zeroCount = 0;
+  for (var j = 0; j < intervals.length; j++) if (intervals[j] === 0) zeroCount += 1;
+  return {
+    intervalCount: intervals.length,
+    zeroIntervalCount: zeroCount,
+    minIntervalMs: sorted[0],
+    medianIntervalMs: median,
+    meanIntervalMs: sum / intervals.length,
+    maxIntervalMs: sorted[sorted.length - 1]
+  };
+}
+
+function round3(value) {
+  return Math.round(value * 1000) / 1000;
+}
+
+function renderResults(container, summary) {
+  var rows = [
+    ['Status', summary.status],
+    ['Valid callbacks', summary.validCallbackCount],
+    ['Invalid (non-finite) timestamps', summary.invalidTimestampCount],
+    ['Intervals', summary.intervalSummary ? summary.intervalSummary.intervalCount : 0],
+    ['Zero intervals (exactly 0 ms)', summary.intervalSummary ? summary.intervalSummary.zeroIntervalCount : 0],
+    ['Min interval (ms)', summary.intervalSummary ? round3(summary.intervalSummary.minIntervalMs) : '—'],
+    ['Median interval (ms)', summary.intervalSummary ? round3(summary.intervalSummary.medianIntervalMs) : '—'],
+    ['Mean interval (ms)', summary.intervalSummary ? round3(summary.intervalSummary.meanIntervalMs) : '—'],
+    ['Max interval (ms)', summary.intervalSummary ? round3(summary.intervalSummary.maxIntervalMs) : '—'],
+    ['Elapsed duration (ms)', round3(summary.elapsedDurationMs)]
+  ];
+  var html = '<table><tbody>';
+  rows.forEach(function (row) {
+    html += '<tr><th>' + row[0] + '</th><td>' + row[1] + '</td></tr>';
+  });
+  html += '</tbody></table>';
+  html += '<p class="note">Session summary as JSON (display only — nothing is stored or sent). Table values are rounded to 3 decimals for display; JSON values are exact:</p>';
+  html += '<pre>' + JSON.stringify(summary, null, 2) + '</pre>';
+  container.innerHTML = html;
+}
+
+function createSession(pathName, elements, setup, register, cancelPending) {
+  var state = null;
+
+  function finish(status) {
+    if (!state || state.finished) return;
+    state.finished = true;
+    if (state.pendingHandle !== null && state.pendingHandle !== undefined) {
+      cancelPending(state.pendingHandle);
+      state.pendingHandle = null;
+    }
+    if (state.teardown) state.teardown();
+    document.removeEventListener('visibilitychange', state.onVisibilityChange);
+
+    var receipts = state.receipts;
+    var intervals = [];
+    for (var i = 1; i < receipts.length; i++) {
+      var delta = receipts[i] - receipts[i - 1];
+      if (Number.isFinite(delta)) intervals.push(delta);
+    }
+    var finalStatus = status;
+    if (status === 'completed') {
+      if (receipts.length === 0) finalStatus = 'no-callbacks';
+      else if (intervals.length === 0) finalStatus = 'no-valid-interval';
+    }
+    var summary = {
+      path: pathName,
+      status: finalStatus,
+      validCallbackCount: receipts.length,
+      invalidTimestampCount: state.invalidCount,
+      intervalSummary: summarizeIntervals(intervals),
+      elapsedDurationMs: receipts.length ? receipts[receipts.length - 1] - state.perfRunStart : 0
+    };
+    elements.status.textContent = finalStatus;
+    elements.start.disabled = false;
+    elements.cancel.disabled = true;
+    renderResults(elements.results, summary);
+    state = null;
+  }
+
+  function onCallback() {
+    if (!state || state.finished) return;
+    var receipt = performance.now();
+    if (Number.isFinite(receipt)) state.receipts.push(receipt);
+    else state.invalidCount += 1;
+    var elapsed = receipt - state.perfRunStart;
+    if (Number.isFinite(elapsed) && elapsed >= SESSION_DURATION_MS) {
+      finish('completed');
+      return;
+    }
+    state.pendingHandle = register(onCallback);
+  }
+
+  function start() {
+    if (state) return;
+    elements.results.innerHTML = '';
+    setup(function (ready, teardown, unsupportedReason) {
+      if (!ready) {
+        elements.status.textContent = unsupportedReason || 'unsupported';
+        renderResults(elements.results, {
+          path: pathName,
+          status: unsupportedReason || 'unsupported',
+          validCallbackCount: 0,
+          invalidTimestampCount: 0,
+          intervalSummary: null,
+          elapsedDurationMs: 0
+        });
+        return;
+      }
+      state = {
+        receipts: [],
+        invalidCount: 0,
+        finished: false,
+        pendingHandle: null,
+        teardown: teardown || null,
+        perfRunStart: null,
+        onVisibilityChange: function () {
+          if (document.hidden) finish('interrupted');
+        }
+      };
+      document.addEventListener('visibilitychange', state.onVisibilityChange);
+      elements.status.textContent = 'running…';
+      elements.start.disabled = true;
+      elements.cancel.disabled = false;
+      state.perfRunStart = performance.now();
+      state.pendingHandle = register(onCallback);
+    });
+  }
+
+  elements.start.addEventListener('click', start);
+  elements.cancel.addEventListener('click', function () { finish('cancelled'); });
+}
+
+/* ---------- rAF session ---------- */
+createSession(
+  'requestAnimationFrame',
+  {
+    start: document.getElementById('raf-start'),
+    cancel: document.getElementById('raf-cancel'),
+    status: document.getElementById('raf-status'),
+    results: document.getElementById('raf-results')
+  },
+  function (done) { done(true, null); },
+  function (cb) { return requestAnimationFrame(cb); },
+  function (handle) { cancelAnimationFrame(handle); }
+);
+
+/* ---------- rVFC session (synthetic canvas stream, no camera) ---------- */
+var rvfcVideo = document.createElement('video');
+rvfcVideo.muted = true;
+rvfcVideo.playsInline = true;
+
+createSession(
+  'requestVideoFrameCallback',
+  {
+    start: document.getElementById('rvfc-start'),
+    cancel: document.getElementById('rvfc-cancel'),
+    status: document.getElementById('rvfc-status'),
+    results: document.getElementById('rvfc-results')
+  },
+  function (done) {
+    if (typeof rvfcVideo.requestVideoFrameCallback !== 'function') {
+      done(false, null, 'unsupported');
+      return;
+    }
+    var canvas = document.getElementById('pilot-canvas');
+    var ctx = canvas.getContext('2d');
+    var stream = canvas.captureStream(30);
+    var frame = 0;
+    var drawTimer = setInterval(function () {
+      frame += 1;
+      ctx.fillStyle = frame % 2 ? '#888' : '#444';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#fff';
+      ctx.font = '20px sans-serif';
+      ctx.fillText(String(frame), 8, 28);
+    }, 33);
+    rvfcVideo.srcObject = stream;
+    var playPromise = rvfcVideo.play();
+    var teardown = function () {
+      clearInterval(drawTimer);
+      rvfcVideo.pause();
+      stream.getTracks().forEach(function (track) { track.stop(); });
+      rvfcVideo.srcObject = null;
+    };
+    if (playPromise && typeof playPromise.then === 'function') {
+      playPromise.then(function () { done(true, teardown); }, function () {
+        teardown();
+        done(false, null, 'error: video playback failed');
+      });
+    } else {
+      done(true, teardown);
+    }
+  },
+  function (cb) { return rvfcVideo.requestVideoFrameCallback(function () { cb(); }); },
+  function (handle) {
+    if (typeof rvfcVideo.cancelVideoFrameCallback === 'function') {
+      rvfcVideo.cancelVideoFrameCallback(handle);
+    }
+  }
+);
+</script>
+</body>
+</html>
