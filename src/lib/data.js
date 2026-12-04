@@ -1,3 +1,5 @@
+import { parseIngredients } from './ingredients/parse'
+import { isKnownWord } from './ingredients/vocabulary'
 export const LANGS = [
   { id: 'en', mark: 'EN', native: 'English', hint: 'Learn Arabic through English' },
   { id: 'de', mark: 'DE', native: 'Deutsch', hint: 'Arabisch lernen auf Deutsch' },
@@ -73,7 +75,7 @@ export const RULES = [
     },
   },
   {
-    id: 'alcohol', s: 'haram', re: /\b(alcohol|alcool|alkohol|ethanol|wine|beer|rum|liqueur|brandy|vodka|whisky|whiskey|tequila|champagne|sake|mirin|sherry|gin)\b|كحول|خمر|نبيذ|ويسكي|بيرة|فودكا/i,
+    id: 'alcohol', s: 'haram', re: /(^|[^\p{L}\p{N}_])(alcohol|alcool|alkohol|ethanol|wine|beer|rum|liqueur|brandy|vodka|whisky|whiskey|tequila|champagne|sake|mirin|sherry|gin)(?![\p{L}\p{N}_])|كحول|خمر|نبيذ|ويسكي|بيرة|فودكا/iu,
     n: { en: 'Alcohol / intoxicant', ar: 'كحول', de: 'Alkohol / Rauschmittel', fr: 'Alcool / enivrant', es: 'Alcohol / embriagante', ja: 'アルコール・酩酊物' },
     w: {
       en: 'Drinking alcohol and added ethanol are impermissible.',
@@ -214,23 +216,133 @@ export const RULES = [
 // pick a translated field from a {en, ar, de, fr, es, ja} object, falling back to English
 export const pick = (o, lang) => (o && (o[lang] || o.en)) || ''
 
-export const HALAL_RE = /\bhalal\b|حلال/i
+export const HALAL_RE = /(^|[^\p{L}\p{N}_])halal(?![\p{L}\p{N}_])|حلال/iu
 
-// phrases that look risky but are fine — removed before matching
-const ALC_FREE = /\balcohol[- ]free\b|\bnon[- ]?alcoholic\b|\b0(\.0)?\s?% alcohol\b|خالٍ? من الكحول|بدون كحول/gi
-const SAFE = /\b(fish|marine|vegetable|plant|halal) gelatin(e)?\b|\b(vegetable|microbial|plant)[- ]?(based )?rennet\b|\b(vegetable|plant)(-based)? glycerin(e)?\b|\bblood orange\b/gi
-const NOT_HALAL = /\b(non|not)[- ]?halal\b|غير حلال/i
+// Extra knowledge per rule, kept apart from the display texts above.
+//  subjects  - words a "free from X" statement can use to switch this rule off ("pork-free", "alcohol-free")
+//  okSources - if the item says its source is one of these ("vegetable", "microbial", "fish"), the concern is gone
+//  except    - exact phrases that look risky but are not ("turkey ham", "blood orange", "wine vinegar")
+const EXTRA = {
+  pork: {
+    re: /\b(pork|porcine|swine|bacon|ham|lard|prosciutto|chorizo|pancetta|gammon|pig|hog|porc|schwein\w*|schmalz|cerdo)\b|[خحج][نبتث][زر][يى]ر/i,
+    subjects: ['pork', 'pig', 'swine', 'lard', 'ham', 'bacon', 'porcine', 'pancetta', 'gammon', 'hog', 'porc', 'schwein', 'schweinefleisch', 'schweinefett', 'cerdo', 'خنزير'],
+    except: /(^|[^\p{L}\p{N}_])((?:turkey|beef|chicken|veal|lamb|mutton|duck)[- ](?:ham|bacon|sausage|salami|pepperoni|prosciutto))(?![\p{L}\p{N}_])/gu,
+  },
+  alcohol: {
+    subjects: ['alcohol', 'ethanol', 'wine', 'beer', 'rum', 'liqueur', 'brandy', 'vodka', 'whisky', 'whiskey', 'spirits', 'liquor', 'alcool', 'alkohol', 'كحول', 'خمر', 'نبيذ'],
+    except: /(^|[^\p{L}\p{N}_])((?:wine|sherry|balsamic) vinegar)(?![\p{L}\p{N}_])/gu,
+    // A free-from claim naming the substance ("alcohol-free") does not clear a named drink that is
+    // still listed ("alcohol-free beer" — dataset case edge-15); a drink named only as a flavour
+    // ("rum flavour" under a non-alcoholic claim) is cleared, as before.
+    keepRe: /(^|[^\p{L}\p{N}_])(beer|wine|rum|liqueur|brandy|vodka|whisky|whiskey|tequila|champagne|sake|mirin|sherry|gin)(?![\p{L}\p{N}_])(?!\s*flavo)/iu,
+  },
+  blood: { subjects: ['blood', 'دم'], except: /(^|[^\p{L}\p{N}_])(blood oranges?)(?![\p{L}\p{N}_])/gu },
+  gelatin: {
+    re: /\b(gelatin|gelatine|gélatine|gelatina)\b|\bE ?441\b|جيلاتين|جلاتين/i,
+    subjects: ['gelatin', 'gelatine', 'gélatine', 'gelatina', 'جيلاتين', 'جلاتين'], okSources: ['fish', 'plant'],
+  },
+  rennet: {
+    re: /\b(rennet|rennin|présure|presure|cuajo)\b|أنفحة|منفحة/i,
+    subjects: ['rennet', 'présure', 'cuajo', 'منفحة', 'انفحة'], okSources: ['microbial', 'plant'],
+  },
+  meat: { subjects: ['meat', 'beef', 'chicken', 'lamb', 'mutton', 'turkey', 'veal', 'duck', 'poultry', 'لحم', 'لحوم', 'دجاج'] },
+  animalfat: { subjects: ['fat', 'fats', 'tallow', 'suet', 'شحم'] },
+  enzymes: { subjects: ['enzyme', 'enzymes', 'lipase', 'pepsin', 'انزيم'], okSources: ['microbial', 'plant', 'synthetic'] },
+  mono: { okSources: ['plant', 'microbial', 'synthetic'] },
+  fatty: { okSources: ['plant', 'microbial', 'synthetic'] },
+  glycerin: { okSources: ['plant', 'synthetic'] },
+  inosinate: { okSources: ['plant', 'microbial', 'synthetic'] },
+  cysteine: { okSources: ['synthetic', 'microbial'] },
+  collagen: { subjects: ['collagen', 'كولاجين'], okSources: ['fish', 'plant'] },
+  vanilla: { subjects: ['alcohol', 'ethanol', 'كحول'] },
+  winevinegar: { re: /(^|[^\p{L}\p{N}_])(wine|sherry|balsamic) vinegar(?![\p{L}\p{N}_])/iu, subjects: ['alcohol', 'wine'] },
+}
+for (const r of RULES) Object.assign(r, EXTRA[r.id])
 
-/** trusted=false means the text may be unreadable or in an unknown language, so "clean" is not a safe answer */
+const matches = (rule, text) => rule.re.test(rule.except ? text.replace(rule.except, (_m, lead) => `${lead || ''} `) : text)
+
+// A stated permissible source for E471, attached to the E471 mention itself (see the mono rule).
+const E471_QUALIFIED = /(^|[^\p{L}\p{N}_])e ?471\s*\(?\s*(?:vegetable|plant|palm|soy|sunflower|coconut)(?![\p{L}\p{N}_])|(^|[^\p{L}\p{N}_])e ?471\s+(?:from|of)\s+(?:palm oil|vegetable(?:\s+oil)?|plant|soy|sunflower|coconut)(?![\p{L}\p{N}_])/iu
+
+// OCR near-miss guard: a token that is a near-miss spelling of a flagged ingredient word must
+// never pass as clean. Deliberately narrow: same first letter, Damerau distance <= 1 (<= 2 for
+// long words); known ingredient words and exact rule words are never suspects.
+const MISREAD_TARGETS = ['gelatin', 'gelatine', 'pork', 'porcine', 'swine', 'lard', 'bacon', 'alcohol', 'ethanol', 'wine', 'beer', 'vodka', 'whisky', 'whiskey', 'brandy', 'tequila', 'liqueur', 'champagne', 'mirin', 'sherry']
+const EXACT_WORDS = new Set([...MISREAD_TARGETS, 'gelatina', 'rum', 'gin', 'ham', 'sake', 'pig', 'hog', 'porc', 'cerdo', 'schwein', 'carmine', 'cochineal', 'shellac', 'collagen', 'glycerin', 'glycerine', 'glycerol', 'rennet', 'rennin', 'whey', 'cysteine', 'tallow', 'suet', 'pepsin', 'lipase', 'vanilla', 'beef', 'chicken', 'lamb', 'mutton', 'turkey', 'veal', 'duck', 'meat', 'sausage', 'blood', 'plasma', 'pancreatin', 'trypsin', 'enzymes', 'enzyme', 'stearic', 'bone', 'inosinate', 'guanylate'])
+const MISREAD_RULE = {
+  id: 'misread', s: 'doubtful',
+  n: { en: 'Uncertain reading', ar: 'قراءة غير مؤكدة' },
+  w: { en: 'A word closely resembles a flagged ingredient but is not spelled exactly — it may be a misprint or a misread. Verify the label before trusting a clean result.', ar: 'كلمة تشبه مكوّنًا مُنبَّهًا عليه لكنها غير مكتوبة بدقّة — قد تكون خطأً مطبعيًا أو قراءة خاطئة. تحقّق من الملصق قبل الوثوق بنتيجة نظيفة.' },
+}
+function damerau(a, b, limit) {
+  if (Math.abs(a.length - b.length) > limit) return limit + 1
+  const m = a.length, n = b.length
+  const d = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)])
+  for (let j = 0; j <= n; j++) d[0][j] = j
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) {
+    const cost = a[i - 1] === b[j - 1] ? 0 : 1
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost)
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1)
+  }
+  return d[m][n]
+}
+function hasMisread(text) {
+  const tokens = String(text || '').toLowerCase().match(/[a-zà-ÿ]{4,20}/g) || []
+  for (const tok of tokens) {
+    if (EXACT_WORDS.has(tok) || isKnownWord(tok) || /^e\d{3,4}[a-z]?$/.test(tok)) continue
+    for (const target of MISREAD_TARGETS) {
+      if (tok[0] !== target[0]) continue
+      const limit = Math.max(tok.length, target.length) >= 7 ? 2 : 1
+      const dist = damerau(tok, target, limit)
+      if (dist > 0 && dist <= limit) return true
+    }
+  }
+  return false
+}
+
+/**
+ * Judge an ingredient list item by item.
+ * trusted=false means the text may be unreadable or in an unknown language, so "clean" is not a safe answer.
+ * Returns { found, v, cert, items, statements, credible }: `found` and `v` keep their old meaning for the UI.
+ */
 export function analyze(text, { trusted = true } = {}) {
-  const clean = String(text || '').replace(ALC_FREE, ' ').replace(SAFE, ' ')
-    .replace(/\b(wine|sherry|balsamic) vinegar\b/gi, ' WINEVINEGAR ')
-  // a "halal" claim in the text only relaxes the slaughter/source rules (certOk); haram items always count
-  const cert = HALAL_RE.test(clean) && !NOT_HALAL.test(clean)
-  const found = []
-  for (const r of RULES) if (r.re.test(clean) && !(r.certOk && cert)) found.push(r)
+  const parsed = parseIngredients(text)
+  // A halal claim only helps an ingredient that depends on slaughter or source (certOk rules) and never lowers a
+  // haram verdict. Attached to such an item it covers that item; anywhere else it is a claim about the product.
+  const dependsOnCert = (item) => RULES.some((r) => r.certOk && matches(r, item.text))
+  const productHalal = parsed.claims.halal || parsed.items.some((i) => i.claimHalal && !dependsOnCert(i))
+
+  const byRule = new Map()
+  for (const item of parsed.items) {
+    for (const rule of RULES) {
+      if (!matches(rule, item.text)) continue
+      if (rule.subjects && item.freeFrom.length && !(rule.keepRe && rule.keepRe.test(item.text)) && item.freeFrom.some((s) => rule.subjects.includes(s))) continue          // "pork-free", "no meat"
+      if (item.source && rule.okSources?.includes(item.source)) {
+        // An E-number mention is only cleared by a source stated for that E-number itself
+        // ("E471 (palm)", "E471 from palm oil") — a source word elsewhere in the item, such as
+        // the "vegetable" in "vegetable oil (E471)", does not state the emulsifier's source.
+        const viaENumberOnly = rule.id === 'mono' && item.eNumbers.includes('e471') && !/mono-?\s*(and|&)?\s*-?diglycerides?/i.test(item.text)
+        if (!viaENumberOnly || E471_QUALIFIED.test(item.text)) continue                              // "vegetable", "microbial"
+      }
+      if (rule.certOk && (item.claimHalal || productHalal)) continue                                  // halal-certified source
+      let status = rule.s
+      if (item.trace) { if (status !== 'haram') continue; status = 'doubtful' }                       // "may contain traces of pork"
+      const hit = byRule.get(rule.id) ?? { ...rule, s: status, evidence: [] }
+      if (status === 'haram') hit.s = 'haram'
+      hit.evidence.push(item.original)
+      byRule.set(rule.id, hit)
+    }
+  }
+  const found = [...byRule.values()]
+  // OCR near-miss: a word that closely resembles a flagged ingredient is doubtful — never clean,
+  // never auto-haram, and never cleared by a halal claim (dataset cases ocr-01..03).
+  if (hasMisread(parsed.items.map((i) => i.text).join(', '))) found.push({ ...MISREAD_RULE, evidence: [] })
   const bad = found.some((f) => f.s === 'haram')
   const doubt = found.some((f) => f.s === 'doubtful')
-  const v = bad ? 'bad' : doubt ? 'warn' : clean.trim().length > 3 && trusted ? 'ok' : 'unknown'
-  return { found, v, cert }
+  // a standalone free-from statement ("pork-free") is positive evidence of a recognisable label
+  // even though it leaves no ingredient item behind (dataset case edge-16)
+  const readable = String(text ?? '').trim().length > 3 && (parsed.credible || parsed.statements.some((s) => s.type === 'free-from'))
+  const v = bad ? 'bad' : doubt ? 'warn' : readable && trusted ? 'ok' : 'unknown'
+  const items = parsed.items.map(({ original, text: t, parent, trace, source, freeFrom, claimHalal }) => ({ original, text: t, parent, trace, source, freeFrom, claimHalal }))
+  return { found, v, cert: productHalal || parsed.items.some((i) => i.claimHalal), items, statements: parsed.statements, credible: parsed.credible }
 }
