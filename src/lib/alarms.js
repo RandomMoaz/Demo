@@ -20,8 +20,19 @@ export const localeOf = (lang) => LOCALES[lang] || LOCALES.en
 
 /* ---------- store (shared by the Alarm screen and the ringer) ---------- */
 function load() {
-  try { return JSON.parse(localStorage.getItem(KEY)) || [] } catch { return [] }
+  let list
+  try { list = JSON.parse(localStorage.getItem(KEY)) || [] } catch { return [] }
+  // alarms added in the same millisecond once shared an id; give each its own so edits touch only one
+  const seen = new Set()
+  return list.map((a) => {
+    if (!seen.has(a.id)) { seen.add(a.id); return a }
+    const id = Math.max(...seen) + 1
+    seen.add(id)
+    return { ...a, id }
+  })
 }
+/** A new id: the time, or one more than the newest id when several are added at once. */
+const newId = () => Math.max(Date.now(), ...state.alarms.map((a) => (Number(a.id) || 0) + 1))
 const SNOOZE_KEY = 'mc_alarm_snooze_v1'
 function loadSnooze() {
   try { const v = JSON.parse(localStorage.getItem(SNOOZE_KEY)); return v && v.until && v.alarm ? v : null } catch { return null }
@@ -39,7 +50,7 @@ export const useAlarms = () => useSyncExternalStore(subscribe, snapshot, snapsho
 export const alarmState = snapshot
 
 export function addAlarm(a) {
-  const alarm = { offset: 0, on: true, ...a, id: Date.now(), last: null }
+  const alarm = { offset: 0, on: true, ...a, id: newId(), last: null }
   set({ alarms: [...state.alarms, alarm] })
   save()
   return alarm

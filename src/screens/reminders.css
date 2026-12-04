@@ -1,0 +1,49 @@
+/* ---------------- Alarms & reminders hub (prayer alarms + special days in one section) ---------------- */
+.rm-up{ padding:14px 12px 10px; }
+.rm-up .alm-h{ padding-inline:4px; }
+.rm-list{ list-style:none; display:flex; flex-direction:column; }
+.rm-list li + li{ border-top:1px solid var(--line); }
+.rm-item{ display:flex; align-items:center; gap:12px; width:100%; min-height:58px; padding:8px 6px; border:0; border-radius:12px; background:none; color:var(--ink); font:inherit; text-align:start; cursor:pointer; }
+button.rm-item:hover{ background:var(--bg); }
+button.rm-item:focus-visible{ outline:2px solid var(--accent); outline-offset:-2px; }
+.rm-ic{ width:38px; height:38px; flex-shrink:0; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:18px; background:var(--bg); }
+.rm-item.alarm .rm-ic{ background:color-mix(in srgb, var(--pc) 16%, var(--surface)); border:1.5px solid color-mix(in srgb, var(--pc) 45%, transparent); }
+.rm-item.alarm .rm-when b{ color:var(--pc); }
+.rm-item.alarm.p-custom .rm-when b{ color:var(--ink); }
+.rm-item.day .rm-ic{ background:var(--gold-soft); }
+.rm-item.day.now .rm-ic{ background:var(--gold); }
+.rm-item.snooze .rm-ic{ background:var(--lapis-soft); }
+.rm-tx{ flex:1; min-width:0; display:flex; flex-direction:column; }
+.rm-tx b{ font-size:14.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rm-tx small{ font-size:11.5px; color:var(--muted); }
+.rm-when{ flex-shrink:0; display:flex; flex-direction:column; align-items:flex-end; text-align:end; }
+.rm-when b{ font-size:15px; font-variant-numeric:tabular-nums; }
+.rm-when small{ font-size:11px; color:var(--muted); }
+.rm-item.day .rm-when b{ font-size:12.5px; color:var(--gold); }
+.rm-item.day.now .rm-when b{ color:var(--coral); }
+.rm-cancel{ border:0; background:none; padding:2px 0; color:var(--accent); font:inherit; font-size:12px; font-weight:700; cursor:pointer; }
+.rm-empty{ font-size:13px; line-height:1.5; color:var(--muted); padding:4px 4px 2px; }
+.rm-quick{ display:flex; flex-wrap:wrap; gap:8px; padding:10px 4px 4px; }
+.rm-chip{ display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:0 14px; border-radius:20px; border:1.5px dashed color-mix(in srgb, var(--accent) 55%, transparent); background:var(--lapis-soft); color:var(--accent); font:inherit; font-size:12.5px; font-weight:700; cursor:pointer; }
+.rm-chip:hover{ border-style:solid; }
+
+/* the two tabs, sticky so switching is always one tap away while scrolling */
+.rm-tabs{ position:sticky; top:-18px; z-index:5; display:flex; gap:4px; padding:4px; margin-inline:-2px; border-radius:var(--r-sm); background:var(--bg); border:1px solid var(--line); box-shadow:0 6px 14px -10px rgba(0,0,0,.35); }
+.rm-tabs button{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-height:54px; padding:6px 8px; border:0; border-radius:9px; background:none; color:var(--muted); font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
+.rm-tabs button.on{ background:var(--surface); color:var(--accent); box-shadow:0 1px 3px rgba(0,0,0,.12); }
+.rm-tabs button:focus-visible{ outline:2px solid var(--accent); outline-offset:1px; }
+.rm-count{ font-style:normal; font-size:10.5px; font-weight:700; padding:2px 7px; border-radius:10px; background:var(--line); color:var(--muted); }
+.rm-tabs button.on .rm-count{ background:var(--lapis-soft); color:var(--accent); }
+.rm-count.off{ background:none; }
+.rm-panel{ display:flex; flex-direction:column; gap:14px; animation:rm-in .18s ease; }
+@keyframes rm-in{ from{ opacity:0; transform:translateY(4px); } to{ opacity:1; transform:none; } }
+
+/* special days inside the hub */
+.rm-days .ev-hero{ margin-bottom:4px; }
+.rm-days .ev-sec{ margin-top:14px; }
+.rm-bell{ display:inline-flex; color:var(--accent); flex-shrink:0; }
+.ev-card.reminded{ border-color:color-mix(in srgb, var(--accent) 35%, var(--line)); }
+
+.rm-alerts-on{ display:flex; align-items:center; justify-content:center; gap:6px; font-size:12px; font-weight:600; color:var(--accent); }
+
+@media (prefers-reduced-motion: reduce){ .rm-panel{ animation:none; } }
