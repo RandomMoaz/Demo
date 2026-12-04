@@ -168,7 +168,7 @@ export const RULES = [
     w: { en: 'Blood is impermissible.', ar: 'الدم المسفوح محرّم.' },
   },
   {
-    id: 'meat', s: 'doubtful', certOk: true, re: /\b(beef|chicken|lamb|mutton|turkey|veal|duck|meat)\b|لحم|دجاج|بقر|غنم|ضأن/i,
+    id: 'meat', s: 'doubtful', certOk: true, re: /\b(beef|chicken|lamb|mutton|turkey|veal|duck|meat)\b|لحم|دجاج|بقر|غنم|ضأن|\b(?:jambon|lardons?|jam[oó]n|tocino)\s+de\s+(?:dinde|poulet|volaille|canard|boeuf|bœuf|pavo|pollo|pato|ternera)\b|(?:^|[^\p{L}\p{N}_])(?:pepperonis?|salamis?|salame|salamini|salamino)(?![\p{L}\p{N}_])|(?:^|[^\p{L}\p{N}_])(?:(?:puten|rinder|truthahn|h(?:ä|ae)hnchen|gefl(?:ü|ue)gel)-?schinken|(?:rind|kalb|lamm|h(?:ü|ue)hner|gefl(?:ü|ue)gel|hack)[- ]?fleisch|(?:puten|h(?:ä|ae)hnchen)[- ]?brust|rinder[- ]?br(?:ü|ue)he|fleisch(?!-)|truthahn|ente)(?![\p{L}\p{N}_])|(?:^|[^\p{L}\p{N}_])(?:puten[- ]?fleisch|h(?:ä|ae)hnchen[- ]?fleisch|truthahn[- ]?fleisch|enten[- ]?fleisch|g(?:ä|ae)nse[- ]?fleisch|kalbs[- ]?fleisch|wild[- ]?fleisch|h(?:ä|ae)hnchen[- ]?brust[- ]?filet|puten[- ]?brust[- ]?filet|h(?:ä|ae)hnchen[- ]?filet|puten[- ]?filet|rinder[- ]?filet|kalbs[- ]?filet|lamm[- ]?filet|enten[- ]?brust|enten[- ]?keule|g(?:ä|ae)nse[- ]?keule|h(?:ä|ae)hnchen[- ]?keule|puten[- ]?keule|lamm[- ]?keule|rinder[- ]?hack(?:[- ]?fleisch)?|lamm[- ]?hack|puten[- ]?hack|fleisch[- ]?br(?:ü|ue)he|fleisch[- ]?extrakt|rindfleisch[- ]?br(?:ü|ue)he|rindfleisch[- ]?extrakt|h(?:ü|ue)hner[- ]?br(?:ü|ue)he|h(?:ä|ae)hnchen[- ]?br(?:ü|ue)he|gefl(?:ü|ue)gel[- ]?br(?:ü|ue)he|lammfleisch[- ]?br(?:ü|ue)he|rinder[- ]?br(?:ü|ue)he[- ]?pulver|(?:pute|huhn|h(?:ä|ae)hnchen|gans|kalb|lamm)(?!-))(?![\p{L}\p{N}_])/iu, // WP-HS5 P1: pepperoni/salami are meat of unknown source; P2/P3 (CP3): listed German meat terms, same rule; WP-HS6 rows A-F (CP1): further German meat compounds and standalone words
     n: { en: 'Meat or poultry', ar: 'لحم أو دواجن' },
     w: { en: 'Halal only if slaughtered according to Islamic rules — look for halal certification.', ar: 'لا يحلّ إلا إن كان مذكّى على الطريقة الشرعية — ابحث عن شهادة حلال.' },
   },
@@ -225,13 +225,16 @@ export const HALAL_RE = /(^|[^\p{L}\p{N}_])halal(?![\p{L}\p{N}_])|حلال/iu
 //  except    - exact phrases that look risky but are not ("turkey ham", "blood orange", "wine vinegar")
 const EXTRA = {
   pork: {
-    re: /\b(pork|porcine|swine|bacon|ham|lard|prosciutto|chorizo|pancetta|gammon|pig|hog|porc|schwein\w*|schmalz|cerdo)\b|[خحج][نبتث][زر][يى]ر/i,
-    subjects: ['pork', 'pig', 'swine', 'lard', 'ham', 'bacon', 'porcine', 'pancetta', 'gammon', 'hog', 'porc', 'schwein', 'schweinefleisch', 'schweinefett', 'cerdo', 'خنزير'],
-    except: /(^|[^\p{L}\p{N}_])((?:turkey|beef|chicken|veal|lamb|mutton|duck)[- ](?:ham|bacon|sausage|salami|pepperoni|prosciutto))(?![\p{L}\p{N}_])/gu,
+    // WP-HS4: French/German/Spanish pork words with Unicode boundaries. "Speck" only in clear German contexts
+    // (compounds, German adjectives): a bare "speck" is also an English word, so it is left unclassified.
+    re: /\b(pork|porcine|swine|bacon|ham|lard|prosciutto|chorizo|pancetta|gammon|pig|hog|porc|schwein\w*|schmalz|cerdo)\b|[خحج][نبتث][زر][يى]ر|(?:^|[^\p{L}\p{N}_])(?:jambon|lardons?|saindoux|schinken\p{L}*|jam[oó]n|tocino|panceta|speck(?:würfel|streifen|scheiben)|(?:bauch|frühstücks|räucher|rücken)speck|(?:geräuchert|durchwachsen)\p{L}*\s+speck)(?![\p{L}\p{N}_])/iu,
+    subjects: ['pork', 'pig', 'swine', 'lard', 'ham', 'bacon', 'porcine', 'pancetta', 'gammon', 'hog', 'porc', 'schwein', 'schweinefleisch', 'schweinefett', 'cerdo', 'خنزير', 'jambon', 'lardons', 'saindoux', 'schinken', 'speck', 'jamón', 'jamon', 'tocino', 'panceta'],
+    // WP-HS4: "tocino de cielo" is an egg dessert; poultry/beef "jambon de dinde", "jamón de pavo" are meat, not pork
+    except: /(^|[^\p{L}\p{N}_])((?:turkey|beef|chicken|veal|lamb|mutton|duck)[- ](?:ham|bacon|sausage|salami|pepperoni|prosciutto)|tocino de cielo|(?:jambon|lardons?|jam[oó]n|tocino)\s+de\s+(?:dinde|poulet|volaille|canard|b(?:oe|œ)uf|pavo|pollo|pato|ternera)|(?:puten|truthahn|hähnchen|geflügel|rinder)-schinken)(?![\p{L}\p{N}_])/gu,
   },
   alcohol: {
     subjects: ['alcohol', 'ethanol', 'wine', 'beer', 'rum', 'liqueur', 'brandy', 'vodka', 'whisky', 'whiskey', 'spirits', 'liquor', 'alcool', 'alkohol', 'كحول', 'خمر', 'نبيذ'],
-    except: /(^|[^\p{L}\p{N}_])((?:wine|sherry|balsamic) vinegar)(?![\p{L}\p{N}_])/gu,
+    except: /(^|[^\p{L}\p{N}_])((?:wine|sherry|balsamic) vinegar|sugar[- ]alcohols?)(?![\p{L}\p{N}_])/gu, // WP-HS4: a sugar alcohol is a sweetener
     // A free-from claim naming the substance ("alcohol-free") does not clear a named drink that is
     // still listed ("alcohol-free beer" — dataset case edge-15); a drink named only as a flavour
     // ("rum flavour" under a non-alcoholic claim) is cleared, as before.
@@ -246,7 +249,11 @@ const EXTRA = {
     re: /\b(rennet|rennin|présure|presure|cuajo)\b|أنفحة|منفحة/i,
     subjects: ['rennet', 'présure', 'cuajo', 'منفحة', 'انفحة'], okSources: ['microbial', 'plant'],
   },
-  meat: { subjects: ['meat', 'beef', 'chicken', 'lamb', 'mutton', 'turkey', 'veal', 'duck', 'poultry', 'لحم', 'لحوم', 'دجاج'] },
+  meat: {
+    subjects: ['meat', 'beef', 'chicken', 'lamb', 'mutton', 'turkey', 'veal', 'duck', 'poultry', 'لحم', 'لحوم', 'دجاج'],
+    // WP-HS6 CP1 correction: only when the WHOLE parsed ingredient is exactly one of these look-alikes (umlaut spelling only)
+    except: /(^)(hähnchen gewürz|lamm salat)$/u,
+  },
   animalfat: { subjects: ['fat', 'fats', 'tallow', 'suet', 'شحم'] },
   enzymes: { subjects: ['enzyme', 'enzymes', 'lipase', 'pepsin', 'انزيم'], okSources: ['microbial', 'plant', 'synthetic'] },
   mono: { okSources: ['plant', 'microbial', 'synthetic'] },
@@ -308,13 +315,13 @@ function hasMisread(text) {
  */
 export function analyze(text, { trusted = true } = {}) {
   const parsed = parseIngredients(text)
-  // A halal claim only helps an ingredient that depends on slaughter or source (certOk rules) and never lowers a
-  // haram verdict. Attached to such an item it covers that item; anywhere else it is a claim about the product.
-  const dependsOnCert = (item) => RULES.some((r) => r.certOk && matches(r, item.text))
-  const productHalal = parsed.claims.halal || parsed.items.some((i) => i.claimHalal && !dependsOnCert(i))
+  // WP-HS4 policy B: a halal claim is reported (`cert`) but never clears a rule. The engine cannot verify a claim,
+  // so an ingredient whose status depends on slaughter or source (certOk rules) stays doubtful, and a claim never
+  // lowers a haram verdict.
 
   const byRule = new Map()
-  for (const item of parsed.items) {
+  const checked = [...parsed.items, ...parsed.headItems] // WP-HS4: a non-heading text before a colon is checked too
+  for (const item of checked) {
     for (const rule of RULES) {
       if (!matches(rule, item.text)) continue
       if (rule.subjects && item.freeFrom.length && !(rule.keepRe && rule.keepRe.test(item.text)) && item.freeFrom.some((s) => rule.subjects.includes(s))) continue          // "pork-free", "no meat"
@@ -325,7 +332,6 @@ export function analyze(text, { trusted = true } = {}) {
         const viaENumberOnly = rule.id === 'mono' && item.eNumbers.includes('e471') && !/mono-?\s*(and|&)?\s*-?diglycerides?/i.test(item.text)
         if (!viaENumberOnly || E471_QUALIFIED.test(item.text)) continue                              // "vegetable", "microbial"
       }
-      if (rule.certOk && (item.claimHalal || productHalal)) continue                                  // halal-certified source
       let status = rule.s
       if (item.trace) { if (status !== 'haram') continue; status = 'doubtful' }                       // "may contain traces of pork"
       const hit = byRule.get(rule.id) ?? { ...rule, s: status, evidence: [] }
@@ -337,7 +343,7 @@ export function analyze(text, { trusted = true } = {}) {
   const found = [...byRule.values()]
   // OCR near-miss: a word that closely resembles a flagged ingredient is doubtful — never clean,
   // never auto-haram, and never cleared by a halal claim (dataset cases ocr-01..03).
-  if (hasMisread(parsed.items.map((i) => i.text).join(', '))) found.push({ ...MISREAD_RULE, evidence: [] })
+  if (hasMisread(checked.map((i) => i.text).join(', '))) found.push({ ...MISREAD_RULE, evidence: [] })
   const bad = found.some((f) => f.s === 'haram')
   const doubt = found.some((f) => f.s === 'doubtful')
   // a standalone free-from statement ("pork-free") is positive evidence of a recognisable label
@@ -345,5 +351,5 @@ export function analyze(text, { trusted = true } = {}) {
   const readable = String(text ?? '').trim().length > 3 && (parsed.credible || parsed.statements.some((s) => s.type === 'free-from'))
   const v = bad ? 'bad' : doubt ? 'warn' : readable && trusted ? 'ok' : 'unknown'
   const items = parsed.items.map(({ original, text: t, parent, trace, source, freeFrom, claimHalal }) => ({ original, text: t, parent, trace, source, freeFrom, claimHalal }))
-  return { found, v, cert: productHalal || parsed.items.some((i) => i.claimHalal), items, statements: parsed.statements, credible: parsed.credible }
+  return { found, v, cert: parsed.claims.halal || parsed.items.some((i) => i.claimHalal), items, statements: parsed.statements, credible: parsed.credible }
 }

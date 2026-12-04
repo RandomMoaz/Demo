@@ -11,8 +11,11 @@ Labels follow the stated principle, **not the current output of the engine**:
 - `bad` (haram): pork and its derivatives, alcohol as an ingredient, blood.
 - `warn` (mushbooh): a material ingredient whose source is not stated (gelatin, meat of unknown slaughter,
   animal fat, rennet/enzymes, E120, E441, E471 without a stated source, shellac, ...); also traces of pork.
+  Such an ingredient stays `warn` even when the label claims halal (WP-HS4, policy B): the claim is reported
+  but cannot be verified.
 - `ok`: ordinary plant ingredients, fish, a stated permissible source ("fish gelatin", "from palm oil",
-  halal-certified), and explicit free-from statements ("pork-free", "alcohol-free").
+  "microbial rennet"), and explicit free-from statements ("pork-free", "alcohol-free"). A halal claim alone is
+  not a permissible source.
 - `unknown`: nothing that can be judged (empty, too short, gibberish, a nutrition table).
 
 ## Two sets, on purpose

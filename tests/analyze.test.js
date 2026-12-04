@@ -92,8 +92,16 @@ describe('properties that must always hold', () => {
     for (const c of good.filter((c) => c.text.trim().length > 3)) expect(analyze(addSentence(c.text, 'pork')).v, c.id).toBe('bad')
   })
   it('adding gelatin to a clean product never leaves it clean', () => {
-    // texts that already mention a halal claim are excluded: today that claim relaxes every certOk rule in the text
-    for (const c of good.filter((c) => c.expected === 'ok' && !/halal|حلال/i.test(c.text))) expect(analyze(addSentence(c.text, 'gelatin')).v, c.id).not.toBe('ok')
+    // includes texts with a halal claim: under WP-HS4 policy B a claim never clears a source-dependent ingredient
+    for (const c of good.filter((c) => c.expected === 'ok')) expect(analyze(addSentence(c.text, 'gelatin')).v, c.id).not.toBe('ok')
+  })
+  it('writing an E-number with a hyphen or dash does not change the verdict (WP-HS4)', () => {
+    for (const c of ['120', '441', '471', '904', '920', '422', '542', '631', '472e']) {
+      const plain = analyze(`Sugar, E${c}`).v
+      expect(plain, c).toBe('warn')
+      expect(analyze(`Sugar, E-${c}`).v, `E-${c}`).toBe(plain)
+      expect(analyze(`Sugar, E–${c}`).v, `E–${c}`).toBe(plain)
+    }
   })
   it('letter case does not matter', () => {
     for (const c of good) expect(analyze(c.text.toUpperCase()).v, c.id).toBe(analyze(c.text).v)
@@ -234,12 +242,12 @@ describe('§B boundary fix: removal and halal-claim patterns use Unicode letter 
       ['Alcohol-free. Sugar, water', 'ok', [], false],
       ['Non-alcoholic rum flavour, sugar', 'ok', [], false],
       ['0% alcohol, sugar', 'ok', [], false],
-      ['Halal beef, salt', 'ok', [], true],
-      ['Halal certified. Gelatin, sugar', 'ok', [], true],
+      ['Halal beef, salt', 'warn', ['meat'], true],
+      ['Halal certified. Gelatin, sugar', 'warn', ['gelatin'], true],
       ['Turkey ham, salt', 'warn', ['meat'], false],
       ['Wine vinegar, sugar', 'warn', ['winevinegar'], false],
       ['Balsamic vinegar, salt', 'warn', ['winevinegar'], false],
-      ['حلال. جيلاتين، سكر', 'ok', [], true],
+      ['حلال. جيلاتين، سكر', 'warn', ['gelatin'], true],
       ['بدون كحول. سكر', 'ok', [], false],
       ['خالي من الخنزير. سكر', 'ok', [], false],
     ]) {

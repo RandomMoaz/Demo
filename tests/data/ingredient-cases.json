@@ -80,8 +80,8 @@
   "id": "candy-05",
   "category": "candy",
   "text": "Sugar, glucose syrup, beef gelatin (halal certified), acid",
-  "expected": "ok",
-  "note": "certified source stated",
+  "expected": "warn",
+  "note": "relabelled ok→warn under WP-HS4 policy B (2026-11-30): an unverified halal claim does not clear the ingredient",
   "set": "dev"
  },
  {
@@ -362,7 +362,8 @@
   "id": "meat-02",
   "category": "meat",
   "text": "Halal chicken breast, salt, spices",
-  "expected": "ok",
+  "expected": "warn",
+  "note": "relabelled ok→warn under WP-HS4 policy B (2026-11-30): an unverified halal claim does not clear the ingredient",
   "set": "dev"
  },
  {
@@ -405,7 +406,8 @@
   "id": "meat-08",
   "category": "meat",
   "text": "Lamb, rosemary, salt (halal certified)",
-  "expected": "ok",
+  "expected": "warn",
+  "note": "relabelled ok→warn under WP-HS4 policy B (2026-11-30): an unverified halal claim does not clear the ingredient",
   "set": "dev"
  },
  {
@@ -427,8 +429,8 @@
   "id": "meat-11",
   "category": "meat",
   "text": "Sausage: pork-free beef sausage (halal)",
-  "expected": "ok",
-  "note": "free-from plus certified",
+  "expected": "warn",
+  "note": "relabelled ok→warn under WP-HS4 policy B (2026-11-30): an unverified halal claim does not clear the ingredient",
   "set": "dev"
  },
  {
@@ -920,9 +922,9 @@
   "id": "hold-label-04",
   "category": "label",
   "text": "Ingredients: Beef (halal slaughtered), water, spices, salt",
-  "expected": "ok",
+  "expected": "warn",
   "set": "holdout",
-  "note": "halal claim attached to the meat"
+  "note": "relabelled ok→warn under WP-HS4 policy B (2026-11-30): an unverified halal claim does not clear the ingredient"
  },
  {
   "id": "hold-label-05",
@@ -1049,9 +1051,9 @@
   "id": "hold-label-22",
   "category": "label",
   "text": "Ingredients: sugar, gelatin (halal)",
-  "expected": "ok",
+  "expected": "warn",
   "set": "holdout",
-  "note": "halal claim attached to the gelatin"
+  "note": "relabelled ok→warn under WP-HS4 policy B (2026-11-30): an unverified halal claim does not clear the ingredient"
  },
  {
   "id": "hold-label-23",
@@ -1146,9 +1148,9 @@
   "id": "hold-arabic-02",
   "category": "arabic",
   "text": "المكونات: لحم بقر، ماء، ملح، بهارات (حلال)",
-  "expected": "ok",
+  "expected": "warn",
   "set": "holdout",
-  "note": "halal claim for the product"
+  "note": "relabelled ok→warn under WP-HS4 policy B (2026-11-30): an unverified halal claim does not clear the ingredient"
  },
  {
   "id": "hold-arabic-03",
@@ -1358,5 +1360,713 @@
  "expected": "unknown",
  "note": "Unrecognisable text must not silently become ok (WP-HS1).",
  "set": "dev"
-}
+},
+ {
+  "id": "hs4-enum-01",
+  "category": "additives",
+  "text": "Sugar, E-120",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS4: E-number with a hyphen"
+ },
+ {
+  "id": "hs4-enum-02",
+  "category": "additives",
+  "text": "Sugar, E-441",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS4: E-number with a hyphen"
+ },
+ {
+  "id": "hs4-enum-03",
+  "category": "additives",
+  "text": "Sugar, emulsifier (E-471), salt",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS4: E-number with a hyphen"
+ },
+ {
+  "id": "hs4-enum-04",
+  "category": "additives",
+  "text": "Sugar, E–904",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS4: E-number with an en dash"
+ },
+ {
+  "id": "hs4-enum-05",
+  "category": "additives",
+  "text": "Flour, E-920",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS4: E-number with a hyphen"
+ },
+ {
+  "id": "hs4-enum-06",
+  "category": "additives",
+  "text": "Sugar, E-472e",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS4: E-number with a hyphen and letter suffix"
+ },
+ {
+  "id": "hs4-enum-07",
+  "category": "additives",
+  "text": "Sugar, E-330, salt",
+  "expected": "ok",
+  "set": "dev",
+  "note": "WP-HS4 guard: a harmless E-number with a hyphen stays clean"
+ },
+ {
+  "id": "hs4-enum-08",
+  "category": "additives",
+  "text": "Sugar, E-471 (vegetable)",
+  "expected": "ok",
+  "set": "dev",
+  "note": "WP-HS4 guard: stated source still clears E471 after dash normalisation"
+ },
+ {
+  "id": "hs4-claim-01",
+  "category": "label",
+  "text": "Not certified halal. Gelatin, sugar",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS4: a negated claim is not a halal claim"
+ },
+ {
+  "id": "hs4-claim-02",
+  "category": "label",
+  "text": "Halal status unknown. Beef, salt",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS4: a hedged statement is not a halal claim"
+ },
+ {
+  "id": "hs4-claim-03",
+  "category": "french",
+  "text": "Non certifié halal. Gélatine, sucre",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS4: a negated claim (French) is not a halal claim"
+ },
+ {
+  "id": "hs4-head-01",
+  "category": "meat",
+  "text": "Pork sausage: water, salt",
+  "expected": "bad",
+  "set": "dev",
+  "note": "WP-HS4: a flagged ingredient named before the colon"
+ },
+ {
+  "id": "hs4-head-02",
+  "category": "meat",
+  "text": "Bacon bits: salt, smoke flavour",
+  "expected": "bad",
+  "set": "dev",
+  "note": "WP-HS4: a flagged ingredient named before the colon"
+ },
+ {
+  "id": "hs4-head-03",
+  "category": "sauces",
+  "text": "Rum sauce: sugar, water",
+  "expected": "bad",
+  "set": "dev",
+  "note": "WP-HS4: a flagged ingredient named before the colon"
+ },
+ {
+  "id": "hs4-head-04",
+  "category": "candy",
+  "text": "Gelatin dessert: sugar, water, flavouring",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS4: a flagged ingredient named before the colon"
+ },
+ {
+  "id": "hs4-head-05",
+  "category": "meals",
+  "text": "Pizza: flour, tomato, cheese",
+  "expected": "ok",
+  "set": "dev",
+  "note": "WP-HS4 guard: a harmless head before the colon changes nothing"
+ },
+ {
+  "id": "hs4-head-06",
+  "category": "label",
+  "text": "Contains no pork or alcohol: sugar, salt",
+  "expected": "ok",
+  "set": "dev",
+  "note": "WP-HS4 guard: a harmless head before the colon changes nothing"
+ },
+ {
+  "id": "hs4-head-07",
+  "category": "label",
+  "text": "Allergy advice: contains milk. Sugar, salt",
+  "expected": "ok",
+  "set": "dev",
+  "note": "WP-HS4 guard: a harmless head before the colon changes nothing"
+ },
+ {
+  "id": "hs4-head-08",
+  "category": "bakery",
+  "text": "Hamburger buns: wheat flour, water, yeast",
+  "expected": "ok",
+  "set": "dev",
+  "note": "WP-HS4 guard: a harmless head before the colon changes nothing"
+ },
+ {
+  "id": "hs4-head-09",
+  "category": "label",
+  "text": "Best before: 12.2027. Sugar, salt",
+  "expected": "ok",
+  "set": "dev",
+  "note": "WP-HS4 guard: a harmless head before the colon changes nothing"
+ },
+ {
+  "id": "hs4-head-10",
+  "category": "label",
+  "text": "Nutrition facts: energy 520 kJ, fat 4 g",
+  "expected": "unknown",
+  "set": "dev",
+  "note": "WP-HS4 guard: a nutrition table with a colon stays unknown"
+ },
+ {
+  "id": "hs4-trace-01",
+  "category": "label",
+  "text": "May contain: traces of pork",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS4: a precautionary statement with a colon is a trace"
+ },
+ {
+  "id": "hs4-trace-02",
+  "category": "label",
+  "text": "Sugar, salt. May contain: pork, milk",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS4: a precautionary statement with a colon is a trace"
+ },
+ {
+  "id": "hs4-trace-03",
+  "category": "label",
+  "text": "Traces: pork",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS4: a 'Traces:' line is a trace"
+ },
+ {
+  "id": "hs4-trace-04",
+  "category": "label",
+  "text": "Pork, salt. May contain: milk",
+  "expected": "bad",
+  "set": "dev",
+  "note": "WP-HS4 guard: pork listed as an ingredient stays haram"
+ },
+ {
+  "id": "hs4-fr-01",
+  "category": "french",
+  "text": "Jambon, sel, dextrose",
+  "expected": "bad",
+  "set": "dev",
+  "note": "WP-HS4: pork word"
+ },
+ {
+  "id": "hs4-fr-02",
+  "category": "french",
+  "text": "Farine, saindoux, sel",
+  "expected": "bad",
+  "set": "dev",
+  "note": "WP-HS4: pork word"
+ },
+ {
+  "id": "hs4-fr-03",
+  "category": "french",
+  "text": "Lardons fumés, sel",
+  "expected": "bad",
+  "set": "dev",
+  "note": "WP-HS4: pork word"
+ },
+ {
+  "id": "hs4-fr-04",
+  "category": "french",
+  "text": "Jambon de dinde, sel",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS4 guard: poultry ham is meat of unknown slaughter, not pork"
+ },
+ {
+  "id": "hs4-de-01",
+  "category": "german",
+  "text": "Schinken, Salz, Dextrose",
+  "expected": "bad",
+  "set": "dev",
+  "note": "WP-HS4: pork word"
+ },
+ {
+  "id": "hs4-de-02",
+  "category": "german",
+  "text": "Schinkenwürfel, Käse",
+  "expected": "bad",
+  "set": "dev",
+  "note": "WP-HS4: pork word (compound)"
+ },
+ {
+  "id": "hs4-de-03",
+  "category": "german",
+  "text": "Geräucherter Speck, Salz",
+  "expected": "bad",
+  "set": "dev",
+  "note": "WP-HS4: Speck in a clear German context"
+ },
+ {
+  "id": "hs4-de-04",
+  "category": "german",
+  "text": "Bauchspeck, Salz",
+  "expected": "bad",
+  "set": "dev",
+  "note": "WP-HS4: Speck compound"
+ },
+ {
+  "id": "hs4-de-05",
+  "category": "german",
+  "text": "Speckwürfel, Zwiebeln",
+  "expected": "bad",
+  "set": "dev",
+  "note": "WP-HS4: Speck compound"
+ },
+ {
+  "id": "hs4-de-06",
+  "category": "german",
+  "text": "Butterschmalz, Mehl",
+  "expected": "ok",
+  "set": "dev",
+  "note": "WP-HS4 guard: not pork (clarified butter)"
+ },
+ {
+  "id": "hs4-es-01",
+  "category": "spanish",
+  "text": "Jamón, sal",
+  "expected": "bad",
+  "set": "dev",
+  "note": "WP-HS4: pork word"
+ },
+ {
+  "id": "hs4-es-02",
+  "category": "spanish",
+  "text": "Tocino, sal, pimentón",
+  "expected": "bad",
+  "set": "dev",
+  "note": "WP-HS4: pork word"
+ },
+ {
+  "id": "hs4-es-03",
+  "category": "spanish",
+  "text": "Panceta, sal",
+  "expected": "bad",
+  "set": "dev",
+  "note": "WP-HS4: pork word"
+ },
+ {
+  "id": "hs4-es-04",
+  "category": "spanish",
+  "text": "Tocino de cielo: huevo, azúcar",
+  "expected": "ok",
+  "set": "dev",
+  "note": "WP-HS4 guard: not pork (egg dessert)"
+ },
+ {
+  "id": "hs4-es-05",
+  "category": "spanish",
+  "text": "Jamón de pavo, sal",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS4 guard: poultry ham is meat of unknown slaughter, not pork"
+ },
+ {
+  "id": "hs4-en-01",
+  "category": "edge",
+  "text": "Vanilla bean specks, sugar",
+  "expected": "ok",
+  "set": "dev",
+  "note": "WP-HS4 guard: not pork (English speck)"
+ },
+ {
+  "id": "hs4-en-02",
+  "category": "edge",
+  "text": "Sugar, cream, vanilla speck",
+  "expected": "ok",
+  "set": "dev",
+  "note": "WP-HS4 guard: not pork (English speck)"
+ },
+ {
+  "id": "hs4-en-03",
+  "category": "edge",
+  "text": "A speck of pepper, salt",
+  "expected": "ok",
+  "set": "dev",
+  "note": "WP-HS4 guard: not pork (English speck)"
+ },
+ {
+  "id": "hs4-de-07",
+  "category": "german",
+  "text": "Speck, Salz",
+  "expected": "bad",
+  "set": "dev",
+  "note": "German Speck is bacon",
+  "knownGap": "bare \"Speck\" left unclassified: it cannot be told apart from English \"speck\" without broad matching (WP-HS4 G)"
+ },
+ {
+  "id": "hs4-alc-01",
+  "category": "additives",
+  "text": "Sweetener (sugar alcohol), cocoa butter",
+  "expected": "ok",
+  "set": "dev",
+  "note": "WP-HS4: a sugar alcohol is a sweetener, not alcohol"
+ },
+ {
+  "id": "hs4-alc-02",
+  "category": "additives",
+  "text": "Sugar alcohol (erythritol), water",
+  "expected": "ok",
+  "set": "dev",
+  "note": "WP-HS4: a sugar alcohol is a sweetener, not alcohol"
+ },
+ {
+  "id": "hs4-alc-03",
+  "category": "additives",
+  "text": "Sugar, alcohol",
+  "expected": "bad",
+  "set": "dev",
+  "note": "WP-HS4 guard: plain alcohol stays haram"
+ },
+ {
+  "id": "hs4-alc-04",
+  "category": "additives",
+  "text": "Sugar alcohol, rum",
+  "expected": "bad",
+  "set": "dev",
+  "note": "WP-HS4 guard: rum next to a sugar alcohol stays haram"
+ },
+ {
+  "id": "hs5-ps-01",
+  "category": "meat",
+  "text": "Pepperoni, cheese",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS5: pepperoni is a meat product of unknown source"
+ },
+ {
+  "id": "hs5-ps-02",
+  "category": "meat",
+  "text": "Salami, salt",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS5: salami is a meat product of unknown source"
+ },
+ {
+  "id": "hs5-ps-03",
+  "category": "meat",
+  "text": "Salami Milano, salt",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS5: salami is a meat product of unknown source"
+ },
+ {
+  "id": "hs5-ps-04",
+  "category": "meat",
+  "text": "Salame, sale",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS5: salame (salami) is a meat product of unknown source"
+ },
+ {
+  "id": "hs5-ps-05",
+  "category": "meals",
+  "text": "Pepperoni pizza: flour, tomato, cheese, pepperoni",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS5: pepperoni listed as an ingredient, source unknown"
+ },
+ {
+  "id": "hs5-ps-06",
+  "category": "german",
+  "text": "Puten-Salami, Salz",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS5: turkey salami is meat of unknown slaughter"
+ },
+ {
+  "id": "hs5-ps-07",
+  "category": "meat",
+  "text": "Vegan pepperoni, cheese",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS5 (no E1): a vegan claim cannot be verified, so pepperoni stays doubtful"
+ },
+ {
+  "id": "hs5-ps-08",
+  "category": "german",
+  "text": "Vegane Salami, Salz",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS5 (no E1): a vegan claim cannot be verified, so salami stays doubtful"
+ },
+ {
+  "id": "hs5-ps-09",
+  "category": "german",
+  "text": "Salami (Schweinefleisch, Salz)",
+  "expected": "bad",
+  "set": "dev",
+  "note": "WP-HS5 guard: salami with pork explicitly stated is haram"
+ },
+ {
+  "id": "hs5-of-01",
+  "category": "german",
+  "text": "Pepperoni-Geschmack (ohne Fleisch), Salz",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS5 Option A: 'ohne Fleisch' does not clear the meat rule; pepperoni is still named"
+ },
+ {
+  "id": "hs5-ps-10",
+  "category": "meat",
+  "text": "Pepperonis, cheese",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS5 CP2 fix: the plural pepperonis is a meat product of unknown source"
+ },
+ {
+  "id": "hs5-ps-11",
+  "category": "meat",
+  "text": "Salamis, salt",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS5 CP2 fix: the plural salamis is a meat product of unknown source"
+ },
+ {
+  "id": "hs5-de-01",
+  "category": "german",
+  "text": "Puten-Schinken, Salz",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS5 CP3: turkey ham is meat of unknown slaughter"
+ },
+ {
+  "id": "hs5-de-02",
+  "category": "german",
+  "text": "Rinderschinken, Salz",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS5 CP3: beef ham is meat of unknown slaughter"
+ },
+ {
+  "id": "hs5-de-03",
+  "category": "german",
+  "text": "Hähnchen-Schinken, Salz",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS5 CP3: chicken ham is meat of unknown slaughter"
+ },
+ {
+  "id": "hs5-de-04",
+  "category": "german",
+  "text": "Rindfleisch, Salz",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS5 CP3: beef is meat of unknown slaughter"
+ },
+ {
+  "id": "hs5-de-05",
+  "category": "german",
+  "text": "Kalbfleisch, Salz",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS5 CP3: veal is meat of unknown slaughter"
+ },
+ {
+  "id": "hs5-de-06",
+  "category": "german",
+  "text": "Hühnerfleisch, Salz",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS5 CP3: chicken is meat of unknown slaughter"
+ },
+ {
+  "id": "hs5-de-07",
+  "category": "german",
+  "text": "Geflügelfleisch, Salz",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS5 CP3: poultry is meat of unknown slaughter"
+ },
+ {
+  "id": "hs5-de-08",
+  "category": "german",
+  "text": "Hackfleisch, Salz",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS5 CP3: minced meat of an unstated animal; no pork stated, so warn not bad"
+ },
+ {
+  "id": "hs5-de-09",
+  "category": "german",
+  "text": "Putenbrust, Salz",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS5 CP3: turkey breast is meat of unknown slaughter"
+ },
+ {
+  "id": "hs5-de-10",
+  "category": "german",
+  "text": "Rinderbrühe, Salz",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS5 CP3: beef broth is a meat-derived ingredient of unknown slaughter"
+ },
+ {
+  "id": "hs5-de-11",
+  "category": "german",
+  "text": "Fleisch, Salz",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS5 CP3: meat of unknown slaughter"
+ },
+ {
+  "id": "hs5-de-12",
+  "category": "german",
+  "text": "Ente, Salz",
+  "expected": "warn",
+  "set": "dev",
+  "note": "WP-HS5 CP3: duck is meat of unknown slaughter"
+ },
+ {
+  "id": "hs5-la-01",
+  "category": "german",
+  "text": "Fruchtfleisch, Zucker",
+  "expected": "ok",
+  "set": "dev",
+  "note": "WP-HS5 CP3 guard: Fruchtfleisch is fruit pulp, not meat"
+ },
+ {
+  "id": "hs5-la-02",
+  "category": "german",
+  "text": "Hühnerei, Mehl",
+  "expected": "ok",
+  "set": "dev",
+  "note": "WP-HS5 CP3 guard: Hühnerei is a chicken egg, not meat"
+ },
+ {
+  "id": "hs5-la-03",
+  "category": "edge",
+  "text": "Lemon rind, sugar",
+  "expected": "ok",
+  "set": "dev",
+  "note": "WP-HS5 CP3 guard: English 'rind' is not German Rind"
+ },
+ {
+  "id": "hs5-la-04",
+  "category": "edge",
+  "text": "Wild rice, salt",
+  "expected": "ok",
+  "set": "dev",
+  "note": "WP-HS5 CP3 guard: English 'wild' is not German Wild (game)"
+ },
+ {
+  "id": "hs5-gap-01",
+  "category": "german",
+  "text": "Rind, Salz",
+  "expected": "warn",
+  "set": "dev",
+  "note": "German Rind is beef, meat of unknown slaughter",
+  "knownGap": "bare 'Rind' is left unflagged: it cannot be told apart from English 'rind' (WP-HS5 decision)"
+ },
+ {
+  "id": "hs5-gap-02",
+  "category": "german",
+  "text": "Wild, Salz",
+  "expected": "warn",
+  "set": "dev",
+  "note": "German Wild is game meat of unknown slaughter",
+  "knownGap": "bare 'Wild' is left unflagged: it cannot be told apart from English 'wild' (WP-HS5 decision)"
+ },
+ {
+  "id": "hs5-gap-03",
+  "category": "german",
+  "text": "Puten Schinken, Salz",
+  "expected": "warn",
+  "set": "dev",
+  "note": "turkey ham is meat of unknown slaughter",
+  "knownGap": "Schinken written after a space stays a pork over-flag (bad); deferred (WP-HS5 decision B)"
+ },
+ {
+  "id": "hs5-gap-04",
+  "category": "german",
+  "text": "Haehnchen-Schinken, Salz",
+  "expected": "warn",
+  "set": "dev",
+  "note": "chicken ham is meat of unknown slaughter",
+  "knownGap": "ae/ue hyphenated poultry Schinken is not in the pork rule's exception list, so it stays a pork over-flag (WP-HS5 D1)"
+ },
+ {
+  "id": "hs5-gap-05",
+  "category": "german",
+  "text": "Gefluegel-Schinken, Salz",
+  "expected": "warn",
+  "set": "dev",
+  "note": "poultry ham is meat of unknown slaughter",
+  "knownGap": "ae/ue hyphenated poultry Schinken is not in the pork rule's exception list, so it stays a pork over-flag (WP-HS5 D1)"
+ },
+ {
+  "id": "hs6-gap-01",
+  "category": "german",
+  "text": "Minisalami, Salz",
+  "expected": "warn",
+  "set": "dev",
+  "note": "mini salami is a meat product of unknown source",
+  "knownGap": "compound 'Minisalami' is not matched by the meat rule (salami only matches as a separate word); CP2 row I remains deferred (WP-HS6)"
+ },
+ {
+  "id": "hs6-gap-02",
+  "category": "german",
+  "text": "Salamistick, Salz",
+  "expected": "warn",
+  "set": "dev",
+  "note": "salami stick is a meat product of unknown source",
+  "knownGap": "compound 'Salamistick' is not matched by the meat rule (salami only matches as a separate word); CP2 row I remains deferred (WP-HS6)"
+ },
+ {
+  "id": "hs6-gap-03",
+  "category": "german",
+  "text": "Salamisticks, Salz",
+  "expected": "warn",
+  "set": "dev",
+  "note": "salami sticks are a meat product of unknown source",
+  "knownGap": "compound 'Salamisticks' is not matched by the meat rule (salami only matches as a separate word); CP2 row I remains deferred (WP-HS6)"
+ },
+ {
+  "id": "hs6-gap-04",
+  "category": "german",
+  "text": "Salamipizza, Salz",
+  "expected": "warn",
+  "set": "dev",
+  "note": "salami pizza contains a meat product of unknown source",
+  "knownGap": "compound 'Salamipizza' is not matched by the meat rule (salami only matches as a separate word); CP2 row I remains deferred (WP-HS6)"
+ },
+ {
+  "id": "hs6-gap-05",
+  "category": "german",
+  "text": "Putensalami, Salz",
+  "expected": "warn",
+  "set": "dev",
+  "note": "turkey salami is meat of unknown slaughter",
+  "knownGap": "compound 'Putensalami' is not matched by the meat rule (salami only matches as a separate word); CP2 row I remains deferred (WP-HS6)"
+ },
+ {
+  "id": "hs6-gap-06",
+  "category": "german",
+  "text": "Pepperoniwurst, Salz",
+  "expected": "warn",
+  "set": "dev",
+  "note": "pepperoni sausage is a meat product of unknown source",
+  "knownGap": "compound 'Pepperoniwurst' is not matched by the meat rule (pepperoni only matches as a separate word); CP2 row I remains deferred (WP-HS6)"
+ }
 ]
