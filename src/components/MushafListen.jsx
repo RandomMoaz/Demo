@@ -20,7 +20,7 @@ const LOCALE_NUM = { ar: 'ar-EG' }
 const arNum = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d])
 
 /** Mushaf text for one surah, with the built-in or installed reciter. ayat: [{ n, ar }]. */
-export default function MushafListen({ surah, ayat, lang, fontSize = 27, tajweed = false }) {
+export default function MushafListen({ surah, ayat, lang, fontSize = 27, tajweed = false, focusAyah = null }) {
   const t = { ...reciteText(lang), ...(T[lang] || T.en) }
   const num = (n) => new Intl.NumberFormat(LOCALE_NUM[lang] || lang).format(n)
   const [reciter, setReciter] = useState(null)
@@ -52,6 +52,16 @@ export default function MushafListen({ surah, ayat, lang, fontSize = 27, tajweed
     player.playFrom(a, w)
   }, [file]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // opened at one ayah: bring it into view and light it up for a moment
+  const [focused, setFocused] = useState(focusAyah)
+  useEffect(() => {
+    if (!focusAyah) return
+    const el = textRef.current?.querySelectorAll('.ml-ayah')[ayat.findIndex((a) => a.n === focusAyah)]
+    el?.scrollIntoView({ block: 'center' })
+    const id = setTimeout(() => setFocused(null), 3500)
+    return () => clearTimeout(id)
+  }, [focusAyah]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // keep the ayah being recited in view
   useEffect(() => {
     if (!player.playing || !pos.ayah) return
@@ -77,7 +87,7 @@ export default function MushafListen({ surah, ayat, lang, fontSize = 27, tajweed
       <div className="mushaf-frame">
         <div ref={textRef} className={`mushaf-flow${active ? ' ml-live' : ''}`} style={{ fontSize, lineHeight: 2.35, textAlign: 'justify', textAlignLast: 'center', direction: 'rtl' }}>
           {ayat.map((a) => (
-            <span key={a.n} className={`ml-ayah${pos.ayah === a.n ? ' on' : ''}`}>
+            <span key={a.n} className={`ml-ayah${pos.ayah === a.n ? ' on' : ''}${focused === a.n ? ' focus' : ''}`}>
               {words[a.n].map((w, i) => (
                 <span key={i} className={`ml-w${pos.ayah === a.n && pos.word === i + 1 ? ' now' : ''}`}
                   onClick={active ? () => playFrom(a.n, i + 1) : undefined}>{tj ? <TajweedWord segs={tj[a.n][i]} /> : w}{' '}</span>

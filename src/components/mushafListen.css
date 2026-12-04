@@ -5,6 +5,7 @@
 .mushaf-flow .ml-num:disabled{ cursor:default; }
 .ml-ayah{ border-radius:10px; transition:background .25s; -webkit-box-decoration-break:clone; box-decoration-break:clone; }
 .ml-ayah.on{ background:color-mix(in srgb, var(--gold) 12%, transparent); }
+.ml-ayah.focus{ background:color-mix(in srgb, var(--accent) 16%, transparent); box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent); }
 .ml-live .ml-w{ cursor:pointer; }
 .ml-w{ border-radius:6px; transition:color .15s, background .15s; }
 .ml-w.now{ color:var(--accent); background:var(--lapis-soft); }

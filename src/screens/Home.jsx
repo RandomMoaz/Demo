@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useApp } from '../context/AppContext'
-import { AYAT, FEATURES, PERSONAS } from '../lib/data'
+import { FEATURES, PERSONAS } from '../lib/data'
+import { AyahCard } from './AyahScreen'
 import { prayerTimes, nextPrayer, fmtTime, fmtRemaining, hijriDate } from '../lib/prayerTimes'
 import { TabBar } from '../components/Chrome'
 import { Anim } from '../components/Lottie'
@@ -31,11 +32,6 @@ function useNextPrayer(loc, lang) {
 export default function Home() {
   const { t, lang, persona, name, go, theme, setTheme, loc } = useApp()
   const { list, next, pct, remaining } = useNextPrayer(loc, lang)
-  const [ayah, setAyah] = useState(0)
-  useEffect(() => {
-    const id = setInterval(() => setAyah((i) => (i + 1) % AYAT.length), 6000)
-    return () => clearInterval(id)
-  }, [])
 
   const p = PERSONAS[persona]
   const tile = (key) => {
@@ -88,13 +84,8 @@ export default function Home() {
           </div>
         </div>
 
-        {/* ayah card */}
-        <div className="ayah-card">
-          <div className="ayah-head"><span style={{ color: 'var(--gold)' }}>۞</span><span className="lab">{t.ayahLab}</span></div>
-          <div className="ayah-verse ar">{AYAT[ayah].v}</div>
-          <div className="ayah-mean">{t.dir === 'rtl' ? AYAT[ayah].ar : AYAT[ayah].en}</div>
-          <div className="ayah-dots">{AYAT.map((_, i) => <i key={i} className={i === ayah ? 'on' : ''} />)}</div>
-        </div>
+        {/* ayah of the day: a new one every day, with its lesson */}
+        <AyahCard />
 
         <div className="sec">
           <div className="sec-h"><span className="eyebrow">{t.labPractice}</span><span className="ar-lab">تدريب</span></div>
