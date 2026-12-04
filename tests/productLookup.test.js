@@ -141,6 +141,16 @@ describe('missing or incomplete product data never silently produces ok', () => 
     const o = await lookupProduct('3017624010701', { fetchFn: stubFetch({ '3017624010701': { status: 1, product: { ...base, labels: 'en:halal' } } }) })
     expect(o.v).toBe('unknown')
   })
+  it('a crowd-edited halal label does not clear gelatin (WP-HS4 policy B)', async () => {
+    const p = { product_name: 'Gummies', lang: 'en', ingredients_text_en: 'Sugar, glucose syrup, gelatin', labels: 'en:halal' }
+    const o = await lookupProduct('3017624010701', { fetchFn: stubFetch({ '3017624010701': { status: 1, product: p } }) })
+    expect(o.v).toBe('warn'); expect(o.cert).toBe(true)
+  })
+  it('pepperoni in an English record is meat of unknown source, not ok (WP-HS5)', async () => {
+    const p = { product_name: 'Pizza', lang: 'en', ingredients_text_en: 'Flour, tomato, cheese, pepperoni' }
+    const o = await lookupProduct('3017624010701', { fetchFn: stubFetch({ '3017624010701': { status: 1, product: p } }) })
+    expect(o.v).toBe('warn')
+  })
   it('clean ingredients in an untrusted language only -> unknown, not ok', async () => {
     const p = { product_name: 'Biscuits', lang: 'fr', ingredients_text: 'Sucre, huile de tournesol, farine' }
     const o = await lookupProduct('3017624010701', { fetchFn: stubFetch({ '3017624010701': { status: 1, product: p } }) })
