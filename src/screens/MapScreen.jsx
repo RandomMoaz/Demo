@@ -16,6 +16,8 @@ import { MODES, fetchRoute, trackRoute, pickMode, metres, instruction, formatMet
 import PhotoReader from '../components/PhotoReader'
 import CertificateCheck from '../components/CertificateCheck'
 import { RouteSheet, NavBanner } from '../components/RouteView'
+import AddPlace, { addPlaceText } from '../components/AddPlace'
+import { loadSubmissions, syncSubmissions, fetchCommunityPlaces } from '../lib/placeSubmit'
 
 let leaflet
 const loadLeaflet = () => (leaflet ||= Promise.all([import('leaflet'), import('leaflet/dist/leaflet.css')])
@@ -108,6 +110,8 @@ export default function MapScreen() {
   const [route, setRoute] = useState(null)
   // live navigation: { following, muted, prog, arrived, rerouting }
   const [track, setTrack] = useState(null)
+  const [adding, setAdding] = useState(false) // the Add a place sheet
+  const [mine, setMine] = useState(loadSubmissions) // places this user added
 
   const elRef = useRef(null)
   const map = useRef(null)
@@ -129,6 +133,7 @@ export default function MapScreen() {
   const onMove = useRef(() => {})
   const sheetRef = useRef(null)
   const routeLayer = useRef(null)
+  const mineLayer = useRef(null)
   const routeAbort = useRef(null)
   const onFix = useRef(() => {}) // each GPS fix while navigating
   const onDrag = useRef(() => {})
@@ -147,6 +152,7 @@ export default function MapScreen() {
   useEffect(() => {
     let dead = false
     warm(TILE_HOST, false)
+    syncSubmissions().then((list) => setMine(list)) // send what was queued, refresh review status
     const el = elRef.current
     if (loc && el) searchAt(loc, viewBounds(loc, 15, { x: el.clientWidth || 400, y: el.clientHeight || 700 }))
     else warmQlever({ lang })
@@ -157,6 +163,7 @@ export default function MapScreen() {
       m.attributionControl.setPrefix(false)
       m.setView(loc ? [loc.lat, loc.lng] : [24, 25], loc ? 15 : 2)
       routeLayer.current = L.layerGroup().addTo(m) // under the pins
+      mineLayer.current = L.layerGroup().addTo(m) // places I added, waiting for review
       layer.current = L.layerGroup().addTo(m)
       m.on('movestart', () => { moving.current = true })
       m.on('moveend', () => { moving.current = false; onMove.current() })
@@ -211,6 +218,22 @@ export default function MapScreen() {
       g.addLayer(mk)
     }
   }, [pinList.map((p) => p.id).join(), ready]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // places this user added and are still waiting: a dashed pin, so they know it was received
+  useEffect(() => {
+    const L = Lref.current, g = mineLayer.current
+    if (!L || !g) return
+    g.clearLayers()
+    const tx = addPlaceText(lang)
+    for (const m of mine) {
+      if (!['queued', 'pending'].includes(m.status) || !Number.isFinite(m.lat)) continue
+      const k = m.kind === 'restaurant' ? 'food' : 'mosque'
+      L.marker([m.lat, m.lng], {
+        icon: L.divIcon({ className: 'mp-pin-wrap', html: `<span class="mp-pin mp-${k} mine">${SVG[k]}</span>`, iconSize: [34, 42], iconAnchor: [17, 40] }),
+        title: `${m.name} · ${tx.status[m.status]}`, keyboard: false,
+      }).on('click', () => setAdding(true)).addTo(g)
+    }
+  }, [mine, ready, lang])
 
   const routeData = route?.res?.[route.mode]?.data
   useEffect(() => {
@@ -439,6 +462,11 @@ export default function MapScreen() {
       setPlaces(found)
       setStatus({ k: 'done', clamped: boxWasClamped(bounds, box) })
       fitNearest(found, center, bounds)
+      // places added by users and approved by reviewers (once the places API is set up)
+      fetchCommunityPlaces(box, { lang, signal: ctrl.signal }).then((extra) => {
+        if (ctrl.signal.aborted || !extra.length) return
+        setPlaces((cur) => [...cur, ...extra.filter((x) => !cur.some((y) => y.kind === x.kind && distanceKm(x, y) < 0.03))])
+      })
     }
 
     const cached = pickCached(loadCache(), box, lang)
@@ -690,6 +718,11 @@ export default function MapScreen() {
               <span>{s.nav.recenter}</span>
             </button>
           )}
+          {!route && (
+            <button type="button" className="mp-fab add" aria-label={addPlaceText(lang).title} title={addPlaceText(lang).title} onClick={() => setAdding(true)}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 21s-7-5.4-7-11a7 7 0 0 1 14 0c0 5.6-7 11-7 11z" /><path d="M12 7v6M9 10h6" /></svg>
+            </button>
+          )}
           <button type="button" className="mp-fab" aria-label={s.zoomInBtn} onClick={() => zoomBy(1)}>+</button>
           <button type="button" className="mp-fab" aria-label={s.zoomOutBtn} onClick={() => zoomBy(-1)}>−</button>
           {!track && (
@@ -698,6 +731,12 @@ export default function MapScreen() {
             </button>
           )}
         </div>
+
+        {adding && (
+          <AddPlace lang={lang} loc={loc} setLoc={setLoc} places={places}
+            mapCenter={() => { const c = map.current?.getCenter().wrap(); return c ? { lat: c.lat, lng: c.lng } : null }}
+            onClose={() => setAdding(false)} onChange={() => setMine(loadSubmissions())} />
+        )}
 
         {/* bottom sheet: summary, list, the chosen place, or the route to it */}
         <section ref={sheetRef} className={`mp-sheet${sheet ? ' open' : ''}${route ? ' is-route' : ''}`} aria-label={s.list}>
@@ -812,6 +851,7 @@ function Detail({ p, s, lang, locale, label, meta, dist, ohText, clockOk, now, o
         <span className={`mp-badge lg k-${p.kind}`}><Icon kind={p.kind} /></span>
         <div>
           <h2 className="mp-d-name" dir="auto">{label(p)}</h2>
+          {p.community && <span className="mp-community">✓ {addPlaceText(lang).status.approved}</span>}
           {p.local && <div className="mp-d-local" dir="auto">{p.local}</div>}
           <div className="mp-d-meta">{meta(p)}</div>
           <span className="mp-tags">
@@ -823,6 +863,7 @@ function Detail({ p, s, lang, locale, label, meta, dist, ohText, clockOk, now, o
       {Number.isFinite(p.km) && (
         <div className="mp-d-dist num">{dist(p)} {s.away}{p.km < 4 ? ` · ${s.walk(walkMinutes(p.km))}` : ''}</div>
       )}
+      {p.photo && <img className="mp-d-photo" src={p.photo} alt="" loading="lazy" />}
       {p.address && <div className="mp-d-line">{p.address}</div>}
       {p.hours && <div className="mp-d-line"><b>{s.hours}:</b> <span dir="ltr">{p.hours}</span></div>}
       {p.features.length > 0 && (
