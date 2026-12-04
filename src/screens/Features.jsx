@@ -123,8 +123,8 @@ export function Scanner() {
 
 /* ---------------- Alarm ---------------- */
 
-/* The alarm lives in its own file; re-exported so existing imports keep working. */
-export { default as Alarm } from './AlarmScreen'
+/* Prayer alarms and special-day reminders share one section (Reminders.jsx); re-exported so existing imports keep working. */
+export { default as Alarm } from './Reminders'
 
 /* The map lives in its own file; re-exported so existing imports keep working. */
 export { default as MapScreen } from './MapScreen'

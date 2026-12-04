@@ -57,6 +57,13 @@ describe('alarms', () => {
     expect(fajr).toHaveLength(1)
     expect(fajr[0]).toMatchObject({ task: 'math', offset: -10, on: true, repeat: 'daily' })
   })
+  it('gives each alarm its own id, even when all five prayers are switched on at once', () => {
+    for (const k of ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']) savePrayerAlarm(k, {})
+    const ids = alarmState().alarms.map((a) => a.id)
+    expect(new Set(ids).size).toBe(5)
+    updateAlarm(ids[2], { on: false }) // only Asr goes off
+    expect(alarmState().alarms.filter((a) => a.on === false).map((a) => a.prayer)).toEqual(['asr'])
+  })
   it('does not ring an alarm that is switched off', () => {
     const times = todaysTimes(LONDON, DAY)
     const a = savePrayerAlarm('dhuhr', {})

@@ -41,6 +41,7 @@ export const FEATURES = {
   fajr: { ic: '⏰', ar: 'فجر', screen: 'alarm' },
   map: { ic: '🗺️', ar: 'حلال', screen: 'map' },
   events: { ic: '📅', ar: 'عرفة', screen: 'events' },
+  reminders: { ic: '⏰', ar: 'تذكير', span: true, screen: 'alarm' },
   scan: { ic: '🔎', ar: 'مسح', screen: 'scanner' },
   mushaf: { ic: '📗', ar: 'مصحف', screen: 'mushaf' },
   tasbih: { ic: '📿', ar: 'سبحة', screen: 'tasbih' },
@@ -48,8 +49,8 @@ export const FEATURES = {
 
 export const PERSONAS = {
   child: { practice: ['poseChild', 'letters', 'quiz'], daily: ['mushaf', 'tasbih', 'names', 'wudu'] },
-  new: { practice: ['poseNew', 'wudu', 'basics', 'tarteel'], daily: ['rashed', 'mushaf', 'tasbih', 'scan', 'map', 'fajr', 'events', 'names'] },
-  adult: { practice: ['poseAdult', 'tajweed'], daily: ['rashed', 'mushaf', 'tasbih', 'scan', 'map', 'fajr', 'events', 'names'] },
+  new: { practice: ['poseNew', 'wudu', 'basics', 'tarteel'], daily: ['rashed', 'reminders', 'mushaf', 'tasbih', 'scan', 'map', 'names'] },
+  adult: { practice: ['poseAdult', 'tajweed'], daily: ['rashed', 'reminders', 'mushaf', 'tasbih', 'scan', 'map', 'names'] },
 }
 
 export const SITES = [
