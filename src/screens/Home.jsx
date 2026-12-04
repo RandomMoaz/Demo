@@ -42,7 +42,7 @@ export default function Home() {
     const f = FEATURES[key]; const [nm, desc] = t.tiles[key]
     const cls = 'tile' + (f.span ? ' span2' : '') + (f.lead ? ' lead' : '')
     return (
-      <button key={key} className={cls} onClick={() => f.screen && go(f.screen)}>
+      <button key={key} className={cls} onClick={() => f.screen && go(f.screen, f.payload || null)}>
         <span className="ic" style={{ fontSize: 18 }}>{f.ic}</span>
         <span className="ar-tag">{f.ar}</span>
         <span className="name">{nm}</span>

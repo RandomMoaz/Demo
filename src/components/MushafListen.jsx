@@ -4,6 +4,8 @@ import usePlayer from './usePlayer'
 import { reciteText } from './Recite'
 import { loadReciters, loadRecitation, reciterName } from '../lib/reciters'
 import './mushafListen.css'
+import { TajweedWord } from './Tajweed'
+import { tajweedAyah } from '../lib/tajweed'
 
 const T = {
   en: { listen: 'Listen', prev: 'Previous ayah', next: 'Next ayah', ayah: (n, of) => `Ayah ${n} of ${of}`, fromHere: (n) => `Play from ayah ${n}` },
@@ -18,7 +20,7 @@ const LOCALE_NUM = { ar: 'ar-EG' }
 const arNum = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d])
 
 /** Mushaf text for one surah, with the built-in or installed reciter. ayat: [{ n, ar }]. */
-export default function MushafListen({ surah, ayat, lang, fontSize = 27 }) {
+export default function MushafListen({ surah, ayat, lang, fontSize = 27, tajweed = false }) {
   const t = { ...reciteText(lang), ...(T[lang] || T.en) }
   const num = (n) => new Intl.NumberFormat(LOCALE_NUM[lang] || lang).format(n)
   const [reciter, setReciter] = useState(null)
@@ -29,6 +31,7 @@ export default function MushafListen({ surah, ayat, lang, fontSize = 27 }) {
   const player = usePlayer(file || { kind: 'ayah', ayahs: {} }, ayat.length, setPos)
   const textRef = useRef(null)
   const words = useMemo(() => Object.fromEntries(ayat.map((a) => [a.n, a.ar.trim().split(/\s+/)])), [ayat])
+  const tj = useMemo(() => (tajweed ? Object.fromEntries(ayat.map((a) => [a.n, tajweedAyah(a.ar)])) : null), [ayat, tajweed])
 
   useEffect(() => { loadReciters().then((list) => setReciter(list.find((r) => r.surahs.includes(surah)) || null)) }, [surah])
   // timings are loaded when the reader first presses play, not on every surah opened
@@ -77,7 +80,7 @@ export default function MushafListen({ surah, ayat, lang, fontSize = 27 }) {
             <span key={a.n} className={`ml-ayah${pos.ayah === a.n ? ' on' : ''}`}>
               {words[a.n].map((w, i) => (
                 <span key={i} className={`ml-w${pos.ayah === a.n && pos.word === i + 1 ? ' now' : ''}`}
-                  onClick={active ? () => playFrom(a.n, i + 1) : undefined}>{w}{' '}</span>
+                  onClick={active ? () => playFrom(a.n, i + 1) : undefined}>{tj ? <TajweedWord segs={tj[a.n][i]} /> : w}{' '}</span>
               ))}
               <button type="button" className="ayah-num ml-num" onClick={() => playFrom(a.n)} aria-label={t.fromHere(a.n)} disabled={!reciter}>{arNum(a.n)}</button>{' '}
             </span>

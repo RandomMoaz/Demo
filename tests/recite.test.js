@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { skeleton, similarity, sameWord, tokens, trimExtras, align, locate, Tracker, score } from '../src/lib/recite.js'
+import { skeleton, similarity, sameWord, tokens, trimExtras, align, locate, Tracker, score, groupMistakes } from '../src/lib/recite.js'
 import quran from '../src/assets/quran.json'
 
 const wordsOf = (n) => quran[n].v.flatMap(([a, text]) => text.trim().split(/\s+/).map((ar, i) => ({ ar, a, i })))
@@ -73,12 +73,67 @@ describe('Tracker', () => {
     expect(v.mistakes.map((m) => m.type)).toEqual(['wrong'])
     expect(v.pos).toBe(3)
   })
-  it('does not count unrelated words said after stopping as mistakes', () => {
+  it('does not count what people say after reciting as mistakes', () => {
     const t = new Tracker(wordsOf(108))
-    const v = t.hear('انا اعطيناك جزاك', true)
+    const v = t.hear('انا اعطيناك جزاك الله خيرا', true)
     expect(v.mistakes).toEqual([])
-    expect(v.extras).toBe(1)
     expect(v.pos).toBe(2)
+    const f = new Tracker(wordsOf(1), { basmalaIsText: true })
+    expect(f.hear(FATIHA + ' آمين', true).mistakes).toEqual([])
+  })
+  it('marks a wrong last word red even when it sounds nothing like the right one', () => {
+    const t = new Tracker(wordsOf(108))
+    const v = t.hear('انا اعطيناك كتاب', true)
+    expect(v.mistakes.map((m) => [m.type, m.heard])).toEqual([['wrong', 'كتاب']])
+    expect(v.pos).toBe(3)
+  })
+  it('marks a whole skipped ayah, however long, and keeps following', () => {
+    const words = wordsOf(67)
+    const t = new Tracker(words)
+    const ayah = (a) => words.filter((w) => w.a === a).map((w) => w.ar).join(' ')
+    const v = t.hear([1, 2, 4].map(ayah).join(' '), true)
+    const skipped = v.mistakes.filter((m) => m.type === 'skip')
+    expect(new Set(skipped.map((m) => m.a))).toEqual(new Set([3]))
+    expect(skipped).toHaveLength(words.filter((w) => w.a === 3).length)
+    expect(v.extras).toBe(0)
+    expect(v.pos).toBe(words.findIndex((w) => w.a === 5))
+  })
+  it('marks a skipped ayah while still listening, once the next ayah is clearly under way', () => {
+    const words = wordsOf(67)
+    const t = new Tracker(words)
+    const ayah = (a) => words.filter((w) => w.a === a).map((w) => w.ar).join(' ')
+    const v = t.hear([1, 2].map(ayah).join(' ') + ' ' + ayah(4).split(' ').slice(0, 5).join(' '))
+    expect(v.state[words.findIndex((w) => w.a === 3)]).toBe('skip')
+  })
+  it('lists a skipped ayah once in the summary, named as a whole ayah', () => {
+    const words = wordsOf(67)
+    const t = new Tracker(words)
+    const ayah = (a) => words.filter((w) => w.a === a).map((w) => w.ar).join(' ')
+    const v = t.hear([1, 2, 4].map(ayah).join(' ').replace('الذي', 'التي'), true)
+    const g = groupMistakes(v.mistakes, words)
+    const skip = g.filter((m) => m.type === 'skip')
+    expect(skip).toHaveLength(1)
+    expect(skip[0]).toMatchObject({ ayat: [3, 3], a: 3, count: words.filter((w) => w.a === 3).length })
+    expect(skip[0].expected.endsWith('…')).toBe(true)
+    // a part of an ayah is not called a whole ayah
+    const f = new Tracker(wordsOf(1), { basmalaIsText: true })
+    const part = groupMistakes(f.hear(FATIHA.replace('اياك نعبد واياك نستعين', 'اياك نستعين'), true).mistakes, wordsOf(1))
+    expect(part.filter((m) => m.type === 'skip').map((m) => [m.count, m.ayat])).toEqual([[2, undefined]])
+  })
+  it('does not punish going back to repeat a few words', () => {
+    const t = new Tracker(wordsOf(112))
+    const v = t.hear('قل هو الله احد الله الصمد الله الصمد', true)
+    expect(v.mistakes).toEqual([])
+    expect(v.pos).toBe(6)
+  })
+  it('keeps أمين when it is the word of the ayah', () => {
+    const words = wordsOf(26)
+    const t = new Tracker(words)
+    const k = words.findIndex((w) => w.a === 107)
+    t.startAt(k)
+    const v = t.hear(words.filter((w) => w.a === 107).map((w) => w.ar).join(' '), true)
+    expect(v.mistakes).toEqual([])
+    expect(v.pos).toBe(k + words.filter((w) => w.a === 107).length)
   })
   it('carries on across listening sessions', () => {
     const t = new Tracker(wordsOf(114))

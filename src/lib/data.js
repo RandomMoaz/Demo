@@ -34,7 +34,7 @@ export const FEATURES = {
   wudu: { ic: '💧', ar: 'وضوء' },
   basics: { ic: '🕋', ar: 'أركان' },
   tarteel: { ic: '📖', ar: 'ترتيل' },
-  tajweed: { ic: '📖', ar: 'تجويد' },
+  tajweed: { ic: '📖', ar: 'تجويد', screen: 'mushaf', payload: { tajweed: true } },
   letters: { ic: '🔤', ar: 'أ ب' },
   names: { ic: '✨', ar: '٩٩' },
   quiz: { ic: '🎯', ar: '؟' },
