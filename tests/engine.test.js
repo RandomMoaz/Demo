@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { analyze } from '../src/lib/data.js'
+import * as vocabulary from '../src/lib/ingredients/vocabulary.js'
 
 describe('analyze: result shape and per-ingredient behaviour', () => {
   it('keeps the fields the screen relies on', () => {
@@ -472,5 +473,278 @@ describe('Enzyme coverage (owner, 2026-12-07): an enzyme whose item states an an
     ['EZ-C4', 'Sugar, animal-free enzymes'],
   ])('%s stays ok: %s', (_id, t) => {
     expect(v(t)).toBe('ok'); expect(ids(t)).toEqual([])
+  })
+})
+
+describe('M-3 (owner, 2026-12-07): on the E471-only path every source attached to the E471 mention must be permitted (Q2)', () => {
+  const v = (t, trusted = true) => analyze(t, { trusted }).v
+  const ids = (t) => analyze(t, { trusted: true }).found.map((f) => f.id)
+  // the exact must-warn inputs of the M-3 authorization; each one returned ok before this package
+  it.each([
+    ['M3-W1', 'Sugar, E471 (palm and venison)'],
+    ['M3-W2', 'Sugar, E471 from palm oil and venison'],
+  ])('%s must warn, trusted and untrusted: %s', (_id, t) => {
+    expect(v(t)).toBe('warn'); expect(ids(t)).toEqual(['mono']); expect(v(t, false)).toBe('warn')
+  })
+  // the exact must-keep inputs of the M-3 authorization
+  it.each([
+    ['M3-K1', 'Sugar, E471 (palm)'],
+    ['M3-K2', 'Sugar, E471 from palm oil'],
+    ['M3-K3', 'Sugar, mono- and diglycerides of vegetable origin'],
+    ['M3-K4', 'Sugar, vegetable mono- and diglycerides (E471)'],
+  ])('%s stays ok: %s', (_id, t) => {
+    expect(v(t)).toBe('ok'); expect(ids(t)).toEqual([])
+  })
+  // constructed (not owner-listed): a permitted source clears only the E471 mention it qualifies
+  it.each([
+    ['M3-C1', 'Sugar, E471 (palm) and E471'],
+  ])('%s must warn: %s', (_id, t) => {
+    expect(v(t)).toBe('warn'); expect(ids(t)).toEqual(['mono'])
+  })
+  // constructed (not owner-listed): two permitted sources joined by a link still clear the E471 mention; a bracketed
+  // "from" source and two separately qualified mentions also keep their ok verdicts (each guards a defect found and
+  // fixed during this package, evidence logs 10 and 12)
+  it.each([
+    ['M3-C2', 'Sugar, E471 (palm and sunflower)'],
+    ['M3-C3', 'Sugar, E471 from palm oil and sunflower oil'],
+    ['M3-C4', 'Sugar, E471 (from vegetable)'],
+    ['M3-C5', 'Sugar, E471 (palm) and E471 (sunflower)'],
+  ])('%s stays ok: %s', (_id, t) => {
+    expect(v(t)).toBe('ok'); expect(ids(t)).toEqual([])
+  })
+})
+
+describe('M-3 F-5 (owner, 2026-12-07): a recognised non-source ingredient or E-number joined by a link is not E471 source material', () => {
+  const v = (t, trusted = true) => analyze(t, { trusted }).v
+  const ids = (t) => analyze(t, { trusted: true }).found.map((f) => f.id)
+  // the exact must-become-ok inputs of the F-5 authorization; each one returned warn under M-3
+  it.each([
+    ['F5-O1', 'an unrelated ingredient the vocabulary knows', 'Sugar, E471 from palm oil and salt'],
+    ['F5-O2', 'an additive E-number', 'Sugar, E471 from palm oil and E322'],
+    ['F5-O3', 'a second E471 mention with its own permitted source', 'Sugar, E471 from palm oil and E471 (sunflower)'],
+  ])('%s (%s) is ok: %s', (_id, _why, t) => {
+    expect(v(t)).toBe('ok'); expect(ids(t)).toEqual([])
+  })
+  // the exact must-stay-warn inputs of the authorization
+  it.each([
+    ['F5-W1', 'Sugar, E471 (palm and venison)'],
+    ['F5-W2', 'Sugar, E471 from palm oil and venison'],
+    ['F5-W3', 'Sugar, E471 from palm oil and shea'],
+    ['F5-W4', 'Sugar, E471 from palm oil and bovine'],
+  ])('%s stays warn: %s', (_id, t) => {
+    expect(v(t)).toBe('warn'); expect(ids(t)).toEqual(['mono']); expect(v(t, false)).toBe('warn')
+  })
+  // constructed (not owner-listed): each E471 mention is still judged on its own source
+  it.each([
+    ['F5-M1', 'the second mention has an animal-unknown source', 'Sugar, E471 from palm oil and E471 (venison)', 'warn'],
+    ['F5-M2', 'the second mention has no source', 'Sugar, E471 from palm oil and E471', 'warn'],
+    ['F5-M3', 'both mentions carry a permitted source', 'Sugar, E471 from palm oil and E471 from sunflower', 'ok'],
+    ['F5-M4', 'both mentions carry a permitted source', 'Sugar, E471 of vegetable origin and E471 (palm)', 'ok'],
+  ])('%s (%s): %s -> %s', (_id, _why, t, want) => {
+    expect(v(t)).toBe(want); expect(ids(t)).toEqual(want === 'ok' ? [] : ['mono'])
+  })
+  // constructed: existing permitted plant-source forms keep their ok verdict
+  it.each([
+    ['F5-K1', 'Sugar, E471 from palm oil and sunflower oil'],
+    ['F5-K2', 'Sugar, E471 (palm and sunflower)'],
+    ['F5-K3', 'Sugar, E471 (palm and salt)'],
+    ['F5-K4', 'Sugar, E471 from palm oil and soy lecithin'],
+  ])('%s stays ok: %s', (_id, t) => {
+    expect(v(t)).toBe('ok'); expect(ids(t)).toEqual([])
+  })
+  // constructed: a recognised non-permitted source, an unrecognised word, or a word that is source material keeps the E471
+  // flag; a word an existing rule flags (alone or as "animal <word>") is source material, never a separate clean ingredient
+  it.each([
+    ['F5-B1', 'recognised non-permitted source', 'Sugar, E471 from palm oil and beef'],
+    ['F5-B2', 'recognised non-permitted source', 'Sugar, E471 (vegetable or fish)'],
+    ['F5-B3', 'unrecognised word', 'Sugar, E471 from palm oil and goat'],
+    ['F5-B4', 'unrecognised word', 'Sugar, E471 from palm oil and xyzzy'],
+    ['F5-B5', 'a word a rule flags', 'Sugar, E471 from palm oil and lard'],
+    ['F5-B6', 'a word a rule flags', 'Sugar, E471 from palm oil and tallow'],
+    ['F5-B7', 'a word a rule flags', 'Sugar, E471 from palm oil and gelatin'],
+    ['F5-B8', 'an E-number a rule flags', 'Sugar, E471 from palm oil and E120'],
+    ['F5-B9', 'a recognised ingredient followed by an unrecognised source', 'Sugar, E471 from palm oil and salt and venison'],
+  ])('%s (%s) keeps the E471 flag: %s', (_id, _why, t) => {
+    expect(v(t)).not.toBe('ok'); expect(ids(t)).toContain('mono'); expect(v(t, false)).not.toBe('ok')
+  })
+  // constructed: ambiguous boundaries stay conservative
+  it.each([
+    ['F5-A1', 'fat may be the source material itself ("animal fat" is a rule)', 'Sugar, E471 from palm oil and fat'],
+    ['F5-A2', 'enzymes ("animal enzymes" is a rule)', 'Sugar, E471 from palm oil and enzymes'],
+    ['F5-A3', 'a position-bound word (AUD-01 rule 4)', 'Sugar, E471 from palm oil and oil'],
+    ['F5-A4', 'an E-number split by a space is not one token', 'Sugar, E471 from palm oil and E 322'],
+    ['F5-A5', 'an unrecognised part glued to a known word', 'Sugar, E471 from palm oil and venison-salt'],
+    ['F5-A6', 'a source glued to a known word', 'Sugar, E471 from palm oil and beef-stock'],
+  ])('%s (%s) stays warn: %s', (_id, _why, t) => {
+    expect(v(t)).toBe('warn'); expect(ids(t)).toContain('mono')
+  })
+  // constructed: Arabic link words
+  it.each([
+    ['F5-R1', 'glued Arabic "and" + a known ingredient', 'Sugar, E471 (palm وملح)', 'ok'],
+    ['F5-R2', 'Arabic "or" + a known ingredient', 'Sugar, E471 (palm أو ملح)', 'ok'],
+    ['F5-R3', 'glued Arabic "and" + an unrecognised word', 'Sugar, E471 (palm وغزال)', 'warn'],
+    ['F5-R4', 'Arabic "and" + a non-permitted source', 'Sugar, E471 (palm و حيواني)', 'warn'],
+    ['F5-R5', 'Arabic "and" + a word a rule flags', 'Sugar, E471 (palm وشحم)', 'warn'],
+  ])('%s (%s): %s -> %s', (_id, _why, t, want) => {
+    expect(v(t)).toBe(want); if (want === 'ok') expect(ids(t)).toEqual([]); else expect(ids(t)).toContain('mono')
+  })
+})
+
+describe('M-3 F-5 option B (owner, 2026-12-07): an owner-listed word that the vocabulary knows is still E471 source material or a risk word, so it blocks', () => {
+  const v = (t, trusted = true) => analyze(t, { trusted }).v
+  const ids = (t) => analyze(t, { trusted: true }).found.map((f) => f.id)
+  const keepsFlag = (t) => { expect(v(t)).toBe('warn'); expect(ids(t)).toEqual(['mono']); expect(v(t, false)).toBe('warn') }
+  // the exact owner list, group 1: fat / oil / glyceride / source material
+  it.each(['butter', 'cream', 'margarine', 'monoglycerides', 'diglycerides', 'mono', 'graisse', 'beurre', 'huile', 'manteca', 'aceite', 'mantequilla', 'öl',
+    'دهن', 'دهون', 'زيت', 'سمن', 'زبده', 'قشطه', 'كريمه'].map((w, n) => [`FB-G1-${n + 1}`, w]))('%s fat/oil/glyceride word "%s" joined by a link keeps E471 warn', (_id, w) => {
+    keepsFlag(`Sugar, E471 from palm oil and ${w}`)
+  })
+  // group 2: Arabic risk spellings
+  it.each(['منفحه', 'انفحه', 'انزيم', 'انزيمات', 'ضان', 'بيره'].map((w, n) => [`FB-G2-${n + 1}`, w]))('%s Arabic risk spelling "%s" joined by a link keeps E471 warn', (_id, w) => {
+    keepsFlag(`Sugar, E471 from palm oil and ${w}`)
+  })
+  // group 3: animal-derived words with no rule
+  it.each(['bone', 'casing', 'stock', 'broth', 'sausage', 'frankfurter', 'tuna', 'salmon', 'anchovies', 'anchovy', 'prawn', 'prawns', 'shrimp', 'تونه']
+    .map((w, n) => [`FB-G3-${n + 1}`, w]))('%s animal-derived word "%s" joined by a link keeps E471 warn', (_id, w) => {
+    keepsFlag(`Sugar, E471 from palm oil and ${w}`)
+  })
+  // constructed: the same words in the other link and phrase forms, and in the forms the vocabulary recognises them by
+  it.each([
+    ['FB-F1', 'bracket form', 'Sugar, E471 (palm and butter)'],
+    ['FB-F2', 'of form', 'Sugar, E471 of vegetable origin and graisse'],
+    ['FB-F3', 'glued Arabic "and"', 'Sugar, E471 (palm وزيت)'],
+    ['FB-F4', 'Arabic "or"', 'Sugar, E471 (palm أو انزيمات)'],
+    ['FB-F5', 'Arabic article, as normalizeWord reads it', 'Sugar, E471 (palm و الزيت)'],
+    ['FB-F6', 'upper case', 'SUGAR, E471 FROM PALM OIL AND BUTTER'],
+    ['FB-F7', 'plural, as isKnownWord reads it', 'Sugar, E471 from palm oil and creams'],
+    ['FB-F8', 'a compound recognised through a listed stem', 'Sugar, E471 from palm oil and peanutbutter'],
+    ['FB-F9', 'a hyphenated word with a listed part', 'Sugar, E471 from palm oil and salt-butter'],
+    ['FB-F10', 'a listed word after a passing ingredient', 'Sugar, E471 from palm oil and salt and bone'],
+    ['FB-F11', 'a halal claim never clears it', 'Halal. Sugar, E471 from palm oil and graisse'],
+  ])('%s (%s) keeps E471 warn: %s', (_id, _why, t) => {
+    keepsFlag(t)
+  })
+  // the required ok cases keep their ok verdict with the exclusion in place
+  it.each([
+    ['FB-O1', 'Sugar, E471 from palm oil and salt'],
+    ['FB-O2', 'Sugar, E471 from palm oil and E322'],
+    ['FB-O3', 'Sugar, E471 from palm oil and E471 (sunflower)'],
+    ['FB-O4', 'Sugar, E471 from palm oil and sugar'],
+    ['FB-O5', 'Sugar, E471 (palm وملح)'],
+  ])('%s stays ok, and untrusted is never ok: %s', (_id, t) => {
+    expect(v(t)).toBe('ok'); expect(ids(t)).toEqual([]); expect(v(t, false)).toBe('unknown')
+  })
+})
+
+describe('F-01 + F-03 correction (owner, 2026-12-07): a link joins the whole element; a separate ingredient is a listed vocabulary word; crème is excluded', () => {
+  const v = (t, trusted = true) => analyze(t, { trusted }).v
+  const ids = (t) => analyze(t, { trusted: true }).found.map((f) => f.id)
+  const keepsFlag = (t) => { expect(v(t)).toBe('warn'); expect(ids(t)).toEqual(['mono']); expect(v(t, false)).toBe('warn') }
+  const P = 'Sugar, E471 from palm oil'
+  // F-03 (F03-A): every word of the joined element, up to the next link or the end of the phrase, must be a separate ingredient
+  it.each([
+    ['F3-W1', `${P} and salt venison`],
+    ['F3-W2', 'Sugar, E471 (palm and salt venison)'],
+    ['F3-W3', `${P} and salt shea`],
+    ['F3-W4', `${P} and milk fat`],
+    ['F3-W5', `${P} and salt fat`],
+    ['F3-W6', `${P} and salt enzymes`],
+    ['F3-W7', `${P} and E322 venison`],
+  ])('%s a word after the joined ingredient keeps E471 warn: %s', (_id, t) => {
+    keepsFlag(t)
+  })
+  it('F3-B1 a flagged word after the joined ingredient keeps the E471 flag next to its own: Sugar, E471 from palm oil and salt lard', () => {
+    const t = `${P} and salt lard`
+    expect(v(t)).toBe('bad'); expect([...ids(t)].sort()).toEqual(['mono', 'pork']); expect(v(t, false)).toBe('bad')
+  })
+  // F-01 (F01-A + crème): a word the vocabulary knows only through a stem, or a listed exclusion word, is not a separate ingredient
+  it.each(['crème', 'monoglyceride', 'milkfat', 'tunafat', 'bonefat'].flatMap((w, n) => [
+    [`F1-W${n + 1}a`, `${P} and ${w}`],
+    [`F1-W${n + 1}b`, `${P} or ${w}`],
+    [`F1-W${n + 1}c`, `Sugar, E471 (palm and ${w})`],
+  ]))('%s keeps E471 warn: %s', (_id, t) => {
+    keepsFlag(t)
+  })
+  it.each([
+    ['F1-W6', `${P} and monostearate`],
+    ['F1-W7', `${P} and monofat`],
+    ['F1-W8', `${P} and porkfat`],
+    ['F1-W9', `${P} and beeffat`],
+  ])('%s a compound known only through a vocabulary stem keeps E471 warn: %s', (_id, t) => {
+    keepsFlag(t)
+  })
+  // constructed: crème in the forms the exclusion already reads (upper case; decomposed accent, which normalisation composes)
+  it.each([
+    ['F1-X1', 'upper case', `${P} AND CRÈME`],
+    ['F1-X2', 'decomposed accent', `${P} and crème`],
+    ['F1-X3', 'a halal claim never clears it', `Halal. ${P} and crème`],
+  ])('%s (%s) keeps E471 warn: %s', (_id, _why, t) => {
+    keepsFlag(t)
+  })
+  // the required ok cases keep their ok verdict (trusted), and untrusted is never ok
+  it.each([
+    ['F13-O1', `${P} and salt`],
+    ['F13-O2', `${P} and E322`],
+    ['F13-O3', `${P} and E471 (sunflower)`],
+    ['F13-O4', `${P} and E471 from sunflower`],
+    ['F13-O5', `${P} and sunflower oil`],
+    ['F13-O6', `${P} and skimmed milk`],
+    ['F13-O7', `${P} and baking powder`],
+    ['F13-O8', `${P} and monosodium`],
+    ['F13-O9', `${P} and palmöl`],
+    ['F13-O10', 'Sugar, E471 (palm وملح)'],
+    ['F13-O11', 'Sugar, E471 (palm)'],
+    ['F13-O12', 'Sugar, E471 from palm oil'],
+    ['F13-O13', 'Sugar, mono- and diglycerides of vegetable origin'],
+    ['F13-O14', 'Sugar, vegetable mono- and diglycerides (E471)'],
+  ])('%s stays ok, and untrusted is never ok: %s', (_id, t) => {
+    expect(v(t)).toBe('ok'); expect(ids(t)).toEqual([]); expect(v(t, false)).toBe('unknown')
+  })
+  // F01-A: the listed-entry check is the first half of isKnownWord (exact, plural "s", hyphens removed), without stems
+  it.each(['salt', 'Salts', 'palmöl', 'weizenmehl', 'monosodium', 'ملح', 'السكر', 'glucose-fructose', 'powder'])('F1-L listed entry: %s', (w) => {
+    expect(vocabulary.isListedWord(w)).toBe(true); expect(vocabulary.isKnownWord(w)).toBe(true)
+  })
+  it.each(['monoglyceride', 'milkfat', 'tunafat', 'bonefat', 'porkfat', 'peanutbutter'])('F1-S known only through a stem, not a listed entry: %s', (w) => {
+    expect(vocabulary.isListedWord(w)).toBe(false); expect(vocabulary.isKnownWord(w)).toBe(true)
+  })
+  it.each(['venison', 'xyzzy', '', '12'])('F1-U neither listed nor known: %j', (w) => {
+    expect(vocabulary.isListedWord(w)).toBe(false); expect(vocabulary.isKnownWord(w)).toBe(false)
+  })
+})
+
+describe('F-A1 (owner, 2026-12-11): a link followed directly by another link is not an empty valid element; Option B behaviour is kept', () => {
+  const r = (t, trusted = true) => analyze(t, { trusted })
+  const ids = (t, trusted = true) => r(t, trusted).found.map((f) => f.id)
+  // each input below gave warn [mono] under Option B and ok (trusted) / unknown (untrusted) before this repair
+  it.each([
+    ['FA1-1', 'Sugar, E471 from palm oil and and salt'],
+    ['FA1-2', 'Sugar, E471 from palm oil and or salt'],
+    ['FA1-3', 'Sugar, E471 from palm oil and & salt'],
+    ['FA1-4', 'Sugar, E471 from palm oil and / salt'],
+    ['FA1-5', 'Sugar, E471 from palm oil & & salt'],
+    ['FA1-6', 'Sugar, E471 from palm oil or or salt'],
+    ['FA1-7', 'Sugar, E471 from palm oil و و ملح'],
+    ['FA1-8', 'Sugar, E471 (palm و و ملح)'],
+    ['FA1-9', 'Sugar, E471 (palm and and salt)'],
+    ['FA1-10', 'Sugar, E471 (palm و أو ملح)'],
+    ['FA1-11', 'Sugar, E471 from palm oil and and E322'],
+    ['FA1-12', 'Sugar, E471 from palm oil and / / salt'],
+    ['FA1-13', 'Sugar, E471 of vegetable origin and and salt'],
+  ])('%s keeps the mono warning, trusted and untrusted: %s', (_id, t) => {
+    expect(r(t).v).toBe('warn'); expect(r(t).v).not.toBe('ok'); expect(ids(t)).toEqual(['mono'])
+    expect(r(t, false).v).toBe('warn'); expect(r(t, false).v).not.toBe('unknown'); expect(ids(t, false)).toEqual(['mono'])
+  })
+  // controls: a single link stays as authorized for F-5, and a doubled link before a word that already blocks keeps its result
+  it.each([
+    ['FA1-K1', 'Sugar, E471 from palm oil and salt'],
+    ['FA1-K2', 'Sugar, E471 (palm و ملح)'],
+  ])('%s a single link is unchanged (ok): %s', (_id, t) => {
+    expect(r(t).v).toBe('ok'); expect(ids(t)).toEqual([]); expect(r(t, false).v).toBe('unknown')
+  })
+  it('FA1-K3 a doubled link before an unrecognised word still warns', () => {
+    expect(r('Sugar, E471 from palm oil and and venison').v).toBe('warn'); expect(ids('Sugar, E471 from palm oil and and venison')).toEqual(['mono'])
+  })
+  it('FA1-K4 a doubled link before lard keeps both flags', () => {
+    expect(r('Sugar, E471 from palm oil and and lard').v).toBe('bad'); expect(ids('Sugar, E471 from palm oil and and lard')).toEqual(['pork', 'mono'])
   })
 })

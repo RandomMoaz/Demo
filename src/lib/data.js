@@ -1,5 +1,6 @@
 import { parseIngredients, sourcesInWord, takeFreeFrom } from './ingredients/parse'
-import { isKnownWord } from './ingredients/vocabulary'
+import { isKnownWord, isListedWord } from './ingredients/vocabulary'
+import { normalizeWord } from './ingredients/normalize'
 export const LANGS = [
   { id: 'en', mark: 'EN', native: 'English', hint: 'Learn Arabic through English' },
   { id: 'de', mark: 'DE', native: 'Deutsch', hint: 'Arabisch lernen auf Deutsch' },
@@ -437,6 +438,83 @@ const ENZYME_WORD = /(^|[^\p{L}\p{N}_])enzymes?(?![\p{L}\p{N}_])|[اأإآ]نز�
 const namesAnimalSourcedEnzyme = (item) => ENZYME_WORD.test(item.text) && tokens(takeFreeFrom(item.original).text)
   .some(({ w }) => { const k = sourcesInWord(w); return k.includes('animal') || k.includes('porcine') })
 
+// M-3 (owner, 2026-12-07): on the E471-only path a permitted source clears only the E471 mention it qualifies, and Q2
+// holds for that mention. Each E471 mention is read with its own phrase: the bracket after it, or else the text up to
+// the next bracket or comma, on the original item, which keeps the brackets.
+// (1) "e471" + that phrase must pass E471_QUALIFIED from its start. This is the existing test applied to the mention
+//     itself; item.text cannot place a source, because the parser moves the contents of an item's brackets to its end.
+// (2) Every word that a link word ("and", "or", "&", "/", "و") joins in the phrase must be a permitted source word
+//     for the rule, or (F-5) a separate ingredient that is not source material (separateIngredient, below).
+// A word there that is not a permitted source ("palm and venison") is not shown to be permitted, so it blocks, as
+// X-1 does for the other rules. No vocabulary is added. E471_QUALIFIED, item.source and the mono- and
+// diglycerides path are unchanged.
+const E471_MENTION = /(^|[^\p{L}\p{N}_])e ?471(?![\p{L}\p{N}_])/giu
+const E471_AT = new RegExp(E471_QUALIFIED.source, 'iuy')
+function e471SourcesPermitted(rule, item) {
+  const S = readable(item.original)
+  const ms = [...S.matchAll(E471_MENTION)]
+  return ms.length > 0 && ms.every((m) => {
+    let q = m.index + m[0].length
+    while (q < S.length && /\s/.test(S[q])) q++
+    let end
+    if (S[q] === '(') { end = S.indexOf(')', q); if (end < 0) end = S.length; q++ }
+    else { const k = S.slice(q).search(/[(),]/); end = k < 0 ? S.length : q + k }
+    const phrase = S.slice(q, end)
+    E471_AT.lastIndex = 0
+    if (!E471_AT.test(`e471 ${phrase}`)) return false                         // (1) this mention is not qualified itself
+    const ws = tokens(phrase)
+    return ws.every(({ w }, n) => {
+      if (!LINK.has(w)) return true
+      const k = n + 1 < ws.length ? sourceWord(ws[n + 1].w) : []
+      if (!k.length) return n + 1 < ws.length && joinedSeparate(ws, n + 1)    // F-5: "and salt", "and E322"; F-03: the whole element
+      return k.every((x) => rule.okSources.includes(x))                     // Q2: the joined source is permitted too
+    })
+  })
+}
+// F-5 (owner, 2026-12-07): a word joined by a link that names no source is a separate ingredient, not E471 source material,
+// only when the existing recognition says so: a vocabulary word, or an E-number token as the parser reads one ("e322").
+// It must name no source in any part, not be a position-bound word (AUD-01 rule 4), and no rule may flag it, alone or as
+// "animal <word>": the vocabulary also knows source material ("lard", "tallow", "fat", "enzymes"), which stays blocked.
+// A further E471 mention is judged as its own mention above. An unrecognised word still blocks ("venison", "shea").
+// No vocabulary is added.
+// F-5 option B (owner, 2026-12-07): the owner's exclusion list (binding, not to be extended here). These vocabulary words
+// are possible E471 source material, Arabic spellings of risk words the rules miss, or animal-derived words with no rule,
+// so a link to one of them keeps blocking. A word is excluded when its vocabulary recognition rests on a listed word: the
+// same forms isKnownWord accepts (normalizeWord, a plural "s", no hyphens, a listed Latin stem of 5+ letters in a word of 6+), or any
+// part of a hyphenated word. F-01 (owner, 2026-12-07): "crème", the French "cream", is the one approved addition.
+const E471_EXCLUDED = new Set([
+  'butter', 'cream', 'crème', 'margarine', 'monoglycerides', 'diglycerides', 'mono', 'graisse', 'beurre', 'huile', 'manteca', 'aceite', 'mantequilla', 'öl',
+  'دهن', 'دهون', 'زيت', 'سمن', 'زبده', 'قشطه', 'كريمه',                                 // fat / oil / glyceride / source material
+  'منفحه', 'انفحه', 'انزيم', 'انزيمات', 'ضان', 'بيره',                                    // Arabic risk spellings
+  'bone', 'casing', 'stock', 'broth', 'sausage', 'frankfurter', 'tuna', 'salmon', 'anchovies', 'anchovy', 'prawn', 'prawns', 'shrimp', 'تونه', // animal-derived, no rule
+])
+const EXCLUDED_STEMS = [...E471_EXCLUDED].filter((s) => s.length >= 5 && /^[a-zäöüß]+$/.test(s)) // 5+: a 4-letter stem ("mono") would also block the unlisted "monosodium"
+const excludedWord = (w) => {
+  const n = normalizeWord(w)
+  return [n, n.replace(/s$/, ''), n.replace(/-/g, '')].some((x) => E471_EXCLUDED.has(x)) || (n.length >= 6 && EXCLUDED_STEMS.some((s) => n.includes(s)))
+    || (n.includes('-') && n.split('-').filter(Boolean).some(excludedWord))
+}
+const E_NUMBER = /^e\d{3,4}[a-z]?$/i                                          // the parser's E-number form (parse.js:126)
+function separateIngredient(w) {
+  if (/^e471$/i.test(w)) return true
+  if (excludedWord(w)) return false                                          // option B: the owner's exclusion list
+  if (RESTRICTED.has(w) || sourcesInWord(w).length || w.split('-').some((p) => sourceWord(p).length)) return false
+  // F-01 (owner, 2026-12-07; F01-A): a listed vocabulary entry, not a word known only through a stem ("tunafat", "milkfat")
+  if (!E_NUMBER.test(w) && !(w.includes('-') ? w.split('-').filter(Boolean).every(isListedWord) : isListedWord(w))) return false
+  return !RULES.some((r) => matches(r, w) || matches(r, `animal ${w}`))
+}
+// F-03 (owner, 2026-12-07; F03-A): a link joins the whole element, up to the next link or the end of the phrase, so every word
+// of it must be a separate ingredient ("and salt venison" blocks). A further E471 mention ends the element: the words after it
+// are that mention's own phrase, judged as its own mention above ("and E471 from sunflower"). Source-word elements are unchanged.
+function joinedSeparate(ws, start) {
+  if (start >= ws.length || LINK.has(ws[start].w)) return false               // F-A1 (owner, 2026-12-11): an empty element never passes
+  for (let n = start; n < ws.length && !LINK.has(ws[n].w); n++) {
+    if (!separateIngredient(ws[n].w)) return false
+    if (/^e471$/i.test(ws[n].w)) return true
+  }
+  return true
+}
+
 // OCR near-miss guard: a token that is a near-miss spelling of a flagged ingredient word must
 // never pass as clean. Deliberately narrow: same first letter, Damerau distance <= 1 (<= 2 for
 // long words); known ingredient words and exact rule words are never suspects.
@@ -495,7 +573,7 @@ export function analyze(text, { trusted = true } = {}) {
         // ("E471 (palm)", "E471 from palm oil") — a source word elsewhere in the item, such as
         // the "vegetable" in "vegetable oil (E471)", does not state the emulsifier's source.
         const viaENumberOnly = rule.id === 'mono' && item.eNumbers.includes('e471') && !/mono-?\s*(and|&)?\s*-?diglycerides?/i.test(item.text)
-        if (viaENumberOnly) { if (item.source && rule.okSources.includes(item.source) && E471_QUALIFIED.test(item.text)) continue } // unchanged
+        if (viaENumberOnly) { if (item.source && rule.okSources.includes(item.source) && E471_QUALIFIED.test(item.text) && e471SourcesPermitted(rule, item)) continue } // M-3: Q2 added
         else if (sourceClears(rule, item)) continue                                                  // AUD-01: "fish gelatin", not "gelatin and vegetable oil"
       }
       let status = rule.s

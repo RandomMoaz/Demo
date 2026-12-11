@@ -41,3 +41,11 @@ export function isKnownWord(token) {
   if (WORDS.has(w) || WORDS.has(w.replace(/s$/, '')) || WORDS.has(w.replace(/-/g, ''))) return true
   return w.length >= 6 && STEMS.some((s) => w.includes(s))
 }
+
+/** F-01 (owner, 2026-12-07): a listed entry only — the word itself, without a final "s", or without hyphens, exactly as the
+    first test of isKnownWord reads it, but never through a stem ("tunafat" is known, not listed). isKnownWord is unchanged. */
+export function isListedWord(token) {
+  const w = normalizeWord(token).replace(/[^\p{L}\p{N}-]/gu, '')
+  if (!w) return false
+  return WORDS.has(w) || WORDS.has(w.replace(/s$/, '')) || WORDS.has(w.replace(/-/g, ''))
+}
