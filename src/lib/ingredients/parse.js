@@ -61,6 +61,11 @@ function detectSource(text) {
   return SOURCES.map(([k]) => k).find((k) => hit[k]) ?? null
 }
 
+/** The source kinds one word names, with the same patterns and word boundaries as detectSource ("fish" -> ['fish'],
+    "plant-based" -> ['plant'], "xéfish" -> []). The engine uses it to check that a stated source qualifies the
+    rule's own mention (AUD-01); detectSource and item.source are unchanged. */
+export const sourcesInWord = (word) => SOURCES.filter(([, re]) => re.test(word)).map(([k]) => k)
+
 /** Remove "X-free", "contains no X", "خال من X", ... from a text and return what they said. */
 export function takeFreeFrom(text) {
   const subjects = []

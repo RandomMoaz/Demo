@@ -31,7 +31,10 @@ export function Scanner() {
   const [code, setCode] = useState('')
   const [status, setStatus] = useState('')
 
-  const show = (name, txt, trusted = true) => setResult({ name, ...analyze(txt || '', { trusted }) })
+  // WP-E1 (D3-B + D4-D): ingredient text typed, pasted or read from a photo is never trusted, so analysing it can
+  // return bad, warn or unknown but never ok, whatever the tab, the OCR confidence, the language or any claim in it.
+  // Only the barcode path (lookup -> productLookup) can produce ok.
+  const show = (name, txt) => setResult({ name, ...analyze(txt || '', { trusted: false }) })
 
   async function lookup(c) {
     // the whole lookup path (GTIN validation, UPC-A form, response validation,
@@ -83,7 +86,7 @@ export function Scanner() {
               ? <IngredientOCR lang={lang} onResult={({ text: tx, conf }) => { setText(tx); setOcrConf(conf) }} />
               : <p style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>{t.pasteLead}</p>}
             <textarea className="paste" value={text} onChange={(e) => { setText(e.target.value); setOcrConf(null) }} placeholder="Sugar, palm oil, gelatin, soy lecithin, mono- and diglycerides…" />
-            <button className="btn block" style={{ marginTop: 12 }} disabled={!text.trim() || (ocrConf != null && ocrConf < OCR_BLOCK)} onClick={() => show(tab === 'photo' ? 'Photo ingredients' : 'Pasted ingredients', text, ocrConf == null || ocrConf >= OCR_TRUST)}>{t.analyze}</button>
+            <button className="btn block" style={{ marginTop: 12 }} disabled={!text.trim() || (ocrConf != null && ocrConf < OCR_BLOCK)} onClick={() => show(tab === 'photo' ? 'Photo ingredients' : 'Pasted ingredients', text)}>{t.analyze}</button>
           </>
         )}
 
